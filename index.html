@@ -1,0 +1,2711 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Clay Marble Climb</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter and Playfair for elegant aesthetic -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Playfair+Display:ital,wght@0,600;1,400&display=swap" rel="stylesheet">
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <style>
+        :root {
+            --theme-bg: #f5f2eb;
+            --vignette-color: rgba(139, 126, 102, 0.15);
+            --text-accent: #5c554a;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--theme-bg);
+            transition: background-color 0.8s ease;
+            user-select: none;
+            -webkit-user-select: none;
+            overflow: hidden;
+        }
+        
+        /* Claymorphic styling for UI components */
+        .clay-card {
+            background: #fdfbf7;
+            border-radius: 24px;
+            box-shadow: 
+                8px 8px 16px rgba(197, 190, 175, 0.4), 
+                -8px -8px 16px rgba(255, 255, 255, 0.9),
+                inset 1px 1px 0px rgba(255,255,255,0.8);
+            border: 1px solid rgba(255,255,255,0.5);
+            transition: all 0.5s ease;
+        }
+
+        .clay-btn {
+            background: #fbf9f4;
+            border-radius: 16px;
+            transition: all 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            box-shadow: 
+                5px 5px 10px rgba(197, 190, 175, 0.3), 
+                -5px -5px 10px rgba(255, 255, 255, 0.9),
+                inset 1px 1px 2px rgba(255, 255, 255, 0.5);
+            border: 1px solid rgba(255,255,255,0.4);
+        }
+
+        .clay-btn:active {
+            box-shadow: 
+                inset 3px 3px 6px rgba(197, 190, 175, 0.3), 
+                inset -3px -3px 6px rgba(255, 255, 255, 0.8);
+            transform: scale(0.97);
+        }
+
+        .clay-btn-primary {
+            background: #eae3d5;
+            color: #5c554a;
+            box-shadow: 
+                5px 5px 10px rgba(197, 190, 175, 0.4), 
+                -5px -5px 10px rgba(255, 255, 255, 0.9);
+        }
+
+        .clay-btn-primary:active {
+            box-shadow: 
+                inset 4px 4px 8px rgba(163, 155, 140, 0.5), 
+                inset -4px -4px 8px rgba(255, 255, 255, 0.6);
+        }
+
+        /* Ambient light vignette overlay */
+        .ambient-vignette {
+            pointer-events: none;
+            box-shadow: inset 0 0 100px var(--vignette-color);
+            transition: box-shadow 0.8s ease;
+        }
+
+        /* Prevent scrolling on touch screens */
+        canvas {
+            touch-action: none;
+        }
+
+        /* Theme Badges */
+        .theme-badge {
+            font-size: 0.65rem;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            font-weight: 700;
+            padding: 2px 8px;
+            border-radius: 9999px;
+            transition: all 0.5s ease;
+        }
+    </style>
+</head>
+<body class="w-screen h-screen flex flex-col justify-between items-center relative overflow-hidden">
+
+    <!-- Ambient Vignette Overlay -->
+    <div class="absolute inset-0 ambient-vignette z-10"></div>
+
+    <!-- Top Navigation / Status Header -->
+    <header class="w-full max-w-lg px-6 pt-4 pb-2 flex justify-between items-center z-20">
+        <div class="clay-card py-2 px-4 flex items-center gap-2">
+            <span class="text-xs font-semibold uppercase tracking-wider text-stone-400">Level</span>
+            <span id="level-display" class="font-bold text-stone-700 text-lg">1</span>
+        </div>
+        
+        <div class="text-center">
+            <h1 id="title-main" class="text-stone-700 font-bold tracking-tight">
+                <span class="font-serif italic text-stone-400 font-light">clay</span> marble
+            </h1>
+            <div id="theme-indicator" class="theme-badge bg-stone-200 text-stone-600 mt-0.5">Classic Pottery</div>
+        </div>
+
+        <div class="flex gap-2">
+            <button id="audio-toggle-btn" class="clay-btn w-10 h-10 flex items-center justify-center text-stone-500 hover:text-stone-700">
+                <i class="fas fa-volume-up"></i>
+            </button>
+            <button id="reset-btn" class="clay-btn w-10 h-10 flex items-center justify-center text-stone-500 hover:text-stone-700" title="Reset Level">
+                <i class="fas fa-redo"></i>
+            </button>
+        </div>
+    </header>
+
+    <!-- Main Game Workspace -->
+    <main class="relative flex-1 w-full max-w-lg flex flex-col items-center justify-center px-4 overflow-hidden z-20">
+        <!-- Live Score and Tries Overlay -->
+        <div class="absolute top-2 left-6 right-6 flex justify-between text-xs font-semibold text-stone-500 pointer-events-none z-30">
+            <div class="flex items-center gap-1.5 bg-stone-100/80 backdrop-blur px-2.5 py-1 rounded-full shadow-sm">
+                <i class="fa-solid fa-arrow-up text-stone-400"></i>
+                <span id="slingshots-display">Flings: 0</span>
+            </div>
+            <div class="flex items-center gap-1.5 bg-stone-100/80 backdrop-blur px-2.5 py-1 rounded-full shadow-sm">
+                <i class="fa-solid fa-circle text-stone-400 text-[10px]"></i>
+                <span id="stage-progress">Stage: 1 / 30</span>
+            </div>
+        </div>
+
+        <!-- Canvas Container -->
+        <div class="w-full h-full flex items-center justify-center max-h-[80vh] relative">
+            <div class="clay-card p-3 w-full h-full overflow-hidden flex items-center justify-center relative">
+                <canvas id="gameCanvas" class="rounded-2xl cursor-grab active:cursor-grabbing w-full h-full bg-[#fdfbf7]"></canvas>
+            </div>
+        </div>
+    </main>
+
+    <!-- Game Controls / Hint Footer -->
+    <footer class="w-full max-w-lg px-6 py-4 flex flex-col items-center gap-1 z-20">
+        <p id="instruction-hint" class="text-xs text-stone-400 font-medium text-center transition-all duration-300">
+            Drag back on the marble and release to fling it upwards!
+        </p>
+        <div class="w-32 h-1 bg-stone-300/40 rounded-full mt-1"></div>
+    </footer>
+
+    <!-- Start & Instruction Overlay Modal -->
+    <div id="welcome-modal" class="absolute inset-0 bg-[#f5f2eb]/95 backdrop-blur-sm z-50 flex items-center justify-center p-6">
+        <div class="clay-card max-w-md w-full p-8 text-center flex flex-col items-center gap-6">
+            <div class="w-20 h-20 rounded-full bg-[#fbf9f4] flex items-center justify-center shadow-lg border border-white/60">
+                <div class="w-12 h-12 rounded-full bg-gradient-to-tr from-[#dfd9cd] via-[#ffffff] to-[#ffffff] shadow-md relative">
+                    <div class="absolute top-2 left-2 w-3 h-3 bg-white/80 rounded-full blur-[0.5px]"></div>
+                </div>
+            </div>
+            
+            <div>
+                <h2 class="text-3xl font-extrabold text-stone-700 tracking-tight">Clay Marble Climb</h2>
+                <p class="text-stone-500 mt-2 text-sm leading-relaxed">
+                    Welcome to the ultimate 30-stage pottery ascent! Sling your delicate marble through pristine classic shapes, dry crumbling terracotta canyons, glassy porcelain slides, burning volcanic charcoal depths, and neon glowing bioluminescent caves!
+                </p>
+            </div>
+
+            <div class="w-full bg-[#f6f3eb]/70 p-4 rounded-2xl text-left border border-stone-200/40 space-y-2 text-xs text-stone-600">
+                <div class="flex items-center gap-3">
+                    <div class="w-6 h-6 flex items-center justify-center rounded-lg bg-white shadow-sm"><i class="fa-solid fa-arrows-to-dot text-stone-400"></i></div>
+                    <span>Drag & pull on the marble to aim and launch at any time.</span>
+                </div>
+                <div class="flex items-center gap-3">
+                    <div class="w-6 h-6 flex items-center justify-center rounded-lg bg-white shadow-sm"><i class="fa-solid fa-paintbrush text-stone-400"></i></div>
+                    <span><strong>Slip Paint (New!)</strong>: Leave persistent paint trails and splats as you climb!</span>
+                </div>
+                <div class="flex items-center gap-3">
+                    <div class="w-6 h-6 flex items-center justify-center rounded-lg bg-white shadow-sm"><i class="fa-solid fa-lightbulb text-stone-400"></i></div>
+                    <span><strong>Real-Time Dynamic Lighting</strong>: Shadows shift relative to your cursor!</span>
+                </div>
+            </div>
+
+            <button id="start-game-btn" class="clay-btn clay-btn-primary w-full py-4 text-sm font-bold uppercase tracking-wider">
+                Begin Climbing
+            </button>
+        </div>
+    </div>
+
+    <!-- Level Complete / Win Overlay Modal -->
+    <div id="win-modal" class="absolute inset-0 bg-[#f5f2eb]/95 backdrop-blur-sm z-50 flex items-center justify-center p-6 hidden">
+        <div class="clay-card max-w-md w-full p-8 text-center flex flex-col items-center gap-6">
+            <div id="win-badge" class="w-16 h-16 rounded-full bg-emerald-50 flex items-center justify-center text-emerald-500 text-2xl shadow-inner">
+                <i class="fa-solid fa-circle-check"></i>
+            </div>
+            
+            <div>
+                <h2 id="win-title" class="text-3xl font-extrabold text-stone-700 tracking-tight">Stage Complete!</h2>
+                <p id="win-modal-desc" class="text-stone-500 mt-2 text-sm">
+                    Beautifully rolled. You conquered the clay mounds!
+                </p>
+            </div>
+
+            <button id="next-level-btn" class="clay-btn clay-btn-primary w-full py-4 text-sm font-bold uppercase tracking-wider">
+                Next Stage <i class="fa-solid fa-arrow-right ml-1"></i>
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // --- SYNTHESIZED TACTILE SOUND EFFECTS ---
+        class ClayAudio {
+            constructor() {
+                this.ctx = null;
+                this.enabled = true;
+            }
+
+            init() {
+                if (!this.ctx) {
+                    this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+                }
+            }
+
+            playLaunch() {
+                if (!this.enabled) return;
+                this.init();
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(120, now);
+                osc.frequency.exponentialRampToValueAtTime(380, now + 0.15);
+
+                gain.gain.setValueAtTime(0.15, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.15);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.16);
+            }
+
+            playTerracottaClack() {
+                if (!this.enabled) return;
+                this.init();
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(140, now);
+                osc.frequency.exponentialRampToValueAtTime(80, now + 0.08);
+
+                gain.gain.setValueAtTime(0.2, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.08);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.09);
+            }
+
+            playPorcelainChime() {
+                if (!this.enabled) return;
+                this.init();
+                const now = this.ctx.currentTime;
+                const osc1 = this.ctx.createOscillator();
+                const osc2 = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+
+                osc1.type = 'sine';
+                osc1.frequency.setValueAtTime(880, now);
+                osc1.frequency.exponentialRampToValueAtTime(650, now + 0.25);
+
+                osc2.type = 'triangle';
+                osc2.frequency.setValueAtTime(1320, now);
+                osc2.frequency.exponentialRampToValueAtTime(1000, now + 0.2);
+
+                gain.gain.setValueAtTime(0.08, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+
+                osc1.connect(gain);
+                osc2.connect(gain);
+                gain.connect(this.ctx.destination);
+                
+                osc1.start(now);
+                osc2.start(now);
+                osc1.stop(now + 0.26);
+                osc2.stop(now + 0.26);
+            }
+
+            playVolcanicThud() {
+                if (!this.enabled) return;
+                this.init();
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const filter = this.ctx.createBiquadFilter();
+                const gain = this.ctx.createGain();
+
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(80, now);
+                osc.frequency.linearRampToValueAtTime(30, now + 0.18);
+
+                filter.type = 'lowpass';
+                filter.frequency.setValueAtTime(120, now);
+
+                gain.gain.setValueAtTime(0.3, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.2);
+
+                osc.connect(filter);
+                filter.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.21);
+            }
+
+            playFungiSplat() {
+                if (!this.enabled) return;
+                this.init();
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const filter = this.ctx.createBiquadFilter();
+                const gain = this.ctx.createGain();
+
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(220, now);
+                osc.frequency.exponentialRampToValueAtTime(90, now + 0.25);
+
+                filter.type = 'peaking';
+                filter.frequency.setValueAtTime(350, now);
+
+                gain.gain.setValueAtTime(0.22, now);
+                gain.gain.exponentialRampToValueAtTime(0.005, now + 0.28);
+
+                osc.connect(filter);
+                filter.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.3);
+            }
+
+            playThud(volume = 0.15, pitch = 100) {
+                if (!this.enabled) return;
+                this.init();
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(pitch, now);
+                osc.frequency.exponentialRampToValueAtTime(40, now + 0.1);
+
+                gain.gain.setValueAtTime(volume, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.12);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.13);
+            }
+
+            playScoopLand() {
+                if (!this.enabled) return;
+                this.init();
+                this.playTone(280, 0.1, 0.15);
+                setTimeout(() => {
+                    this.playTone(420, 0.15, 0.12);
+                }, 70);
+            }
+
+            playBounce() {
+                if (!this.enabled) return;
+                this.init();
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(150, now);
+                osc.frequency.exponentialRampToValueAtTime(280, now + 0.12);
+
+                gain.gain.setValueAtTime(0.2, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.14);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.15);
+            }
+
+            playTone(freq, duration, volume) {
+                if (!this.enabled) return;
+                this.init();
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(freq, now);
+                gain.gain.setValueAtTime(volume, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + duration);
+            }
+
+            playSuccess() {
+                if (!this.enabled) return;
+                this.init();
+                const notes = [261.63, 329.63, 392.00, 523.25];
+                notes.forEach((note, i) => {
+                    setTimeout(() => {
+                        this.playTone(note, 0.4, 0.12);
+                    }, i * 110);
+                });
+            }
+        }
+
+        const audio = new ClayAudio();
+
+        // --- GAME STATE ---
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        // Physics Constants
+        const GRAVITY = 0.28;
+        const AIR_RESISTANCE = 0.99;
+        const MAX_PULL = 130;
+        const SLING_MULTIPLIER = 0.17;
+        
+        // Virtual Coordinates Scaling System
+        const VIRTUAL_WIDTH = 400;
+        const VIRTUAL_HEIGHT = 650;
+
+        let gameState = {
+            currentLevel: 1,
+            maxLevels: 30,
+            flings: 0,
+            isDragging: false,
+            dragStart: { x: 0, y: 0 },
+            dragCurrent: { x: 0, y: 0 },
+            lightSource: { x: 200, y: -200 }, // Dynamic lighting coordinates
+            marble: {
+                x: 0,
+                y: 0,
+                vx: 0,
+                vy: 0,
+                radius: 12,
+                anchored: true,
+                targetScoopId: null,
+                targetX: 0,
+                targetY: 0,
+                // Squash & Stretch spring mass properties
+                squishX: 1.0,
+                squishY: 1.0,
+                squishVX: 0.0,
+                squishVY: 0.0,
+                angle: 0
+            },
+            cameraY: 0,
+            targetCameraY: 0,
+            activeScoop: null,
+            obstacles: [],
+            scoops: [],
+            goal: null,
+            decorations: [],
+            windDrafts: [],
+            heatVents: [],
+            fungiTrampolines: [],
+            particleEmitters: [],
+            clayDebris: [], // Soft clay raw polygon debris on smash
+            paintTrails: [],
+            transitioning: false,
+            heatHazeTicks: 0
+        };
+
+        const LEVELS_DATA = {
+            // ZONE 1: Classic Clay (Stages 1-6)
+            1: {
+                startPos: { x: 200, y: 700 },
+                scoops: [
+                    { id: 1, x: 200, y: 700, radius: 24, label: "Start" },
+                    { id: 2, x: 120, y: 500, radius: 24 },
+                    { id: 3, x: 280, y: 320, radius: 24 }
+                ],
+                obstacles: [
+                    { type: 'rect', x: 20, y: 600, w: 120, h: 25, angle: 0.15 },
+                    { type: 'rect', x: 250, y: 420, w: 140, h: 25, angle: -0.1 },
+                    { type: 'bumper', x: 200, y: 200, radius: 25 }
+                ],
+                goal: { x: 200, y: 120, radius: 25 }
+            },
+            2: {
+                startPos: { x: 200, y: 800 },
+                scoops: [
+                    { id: 1, x: 200, y: 800, radius: 24 },
+                    { id: 2, x: 280, y: 600, radius: 24 },
+                    { id: 3, x: 100, y: 400, radius: 24 }
+                ],
+                obstacles: [
+                    { type: 'rect', x: 50, y: 700, w: 150, h: 25, angle: -0.2 },
+                    { type: 'moving-rect', x: 200, y: 480, w: 130, h: 25, angle: 0, range: 120, speed: 2, axis: 'x' },
+                    { type: 'rect', x: 220, y: 320, w: 150, h: 25, angle: 0.1 }
+                ],
+                goal: { x: 200, y: 140, radius: 25 }
+            },
+            3: {
+                startPos: { x: 200, y: 900 },
+                scoops: [
+                    { id: 1, x: 200, y: 900, radius: 24 },
+                    { id: 2, x: 100, y: 720, radius: 24 },
+                    { id: 3, x: 300, y: 540, radius: 24 },
+                    { id: 4, x: 120, y: 360, radius: 24 }
+                ],
+                obstacles: [
+                    { type: 'bumper', x: 320, y: 800, radius: 28 },
+                    { type: 'bumper', x: 80, y: 620, radius: 28 },
+                    { type: 'spinner', x: 200, y: 450, length: 110, speed: 1.5, angle: 0 },
+                    { type: 'rect', x: 250, y: 260, w: 130, h: 22, angle: -0.2 }
+                ],
+                goal: { x: 200, y: 160, radius: 25 }
+            },
+            4: {
+                startPos: { x: 200, y: 1000 },
+                scoops: [
+                    { id: 1, x: 200, y: 1000, radius: 24 },
+                    { id: 2, x: 300, y: 820, radius: 24 },
+                    { id: 3, x: 100, y: 600, radius: 24 },
+                    { id: 4, x: 300, y: 400, radius: 24 }
+                ],
+                obstacles: [
+                    { type: 'rect', x: 40, y: 900, w: 120, h: 25, angle: 0.2 },
+                    { type: 'moving-rect', x: 50, y: 720, w: 140, h: 25, angle: 0.1, range: 140, speed: 3, axis: 'x' },
+                    { type: 'spinner', x: 200, y: 500, length: 100, speed: -2, angle: 1.5 },
+                    { type: 'rect', x: 50, y: 300, w: 120, h: 25, angle: -0.15 }
+                ],
+                windDrafts: [
+                    { x: 300, y: 480, w: 70, h: 120, forceY: -0.45 }
+                ],
+                goal: { x: 200, y: 160, radius: 25 }
+            },
+            5: {
+                startPos: { x: 200, y: 1100 },
+                scoops: [
+                    { id: 1, x: 200, y: 1100, radius: 24 },
+                    { id: 2, x: 300, y: 920, radius: 24 },
+                    { id: 3, x: 100, y: 740, radius: 24 },
+                    { id: 4, x: 200, y: 560, radius: 24 },
+                    { id: 5, x: 300, y: 380, radius: 24 }
+                ],
+                obstacles: [
+                    { type: 'spinner', x: 110, y: 1000, length: 90, speed: 1.8, angle: 0 },
+                    { type: 'spinner', x: 290, y: 820, length: 90, speed: -1.8, angle: 1 },
+                    { type: 'bumper', x: 200, y: 650, radius: 25 },
+                    { type: 'moving-rect', x: 100, y: 470, w: 100, h: 25, angle: -0.1, range: 180, speed: 2.5, axis: 'x' },
+                    { type: 'rect', x: 50, y: 280, w: 150, h: 25, angle: 0.2 }
+                ],
+                goal: { x: 200, y: 150, radius: 25 }
+            },
+            6: {
+                startPos: { x: 200, y: 1200 },
+                scoops: [
+                    { id: 1, x: 200, y: 1200, radius: 24 },
+                    { id: 2, x: 100, y: 1000, radius: 24 },
+                    { id: 3, x: 300, y: 820, radius: 24 },
+                    { id: 4, x: 100, y: 640, radius: 24 },
+                    { id: 5, x: 300, y: 460, radius: 24 }
+                ],
+                obstacles: [
+                    { type: 'spinner', x: 200, y: 1100, length: 110, speed: 2, angle: 0 },
+                    { type: 'spinner', x: 200, y: 910, length: 110, speed: -2, angle: 1.5 },
+                    { type: 'moving-rect', x: 100, y: 730, w: 100, h: 25, angle: 0, range: 180, speed: 4, axis: 'x' },
+                    { type: 'bumper', x: 200, y: 550, radius: 30 },
+                    { type: 'spinner', x: 200, y: 340, length: 130, speed: 1, angle: 0.5 }
+                ],
+                windDrafts: [
+                    { x: 80, y: 380, w: 80, h: 180, forceY: -0.5 }
+                ],
+                goal: { x: 200, y: 150, radius: 25 }
+            },
+
+            // ZONE 2: Terracotta Canyons (Stages 7-12)
+            7: {
+                startPos: { x: 200, y: 800 },
+                scoops: [
+                    { id: 1, x: 200, y: 800, radius: 24 },
+                    { id: 2, x: 120, y: 550, radius: 24 },
+                    { id: 3, x: 280, y: 350, radius: 24 }
+                ],
+                obstacles: [
+                    { type: 'rect', x: 40, y: 660, w: 120, h: 25, angle: 0.1, crumbling: true },
+                    { type: 'rect', x: 240, y: 460, w: 120, h: 25, angle: -0.15, crumbling: true }
+                ],
+                goal: { x: 200, y: 160, radius: 25 }
+            },
+            8: {
+                startPos: { x: 200, y: 900 },
+                scoops: [
+                    { id: 1, x: 200, y: 900, radius: 24 },
+                    { id: 2, x: 280, y: 700, radius: 24 },
+                    { id: 3, x: 100, y: 480, radius: 24 }
+                ],
+                obstacles: [
+                    { type: 'bumper', x: 220, y: 800, radius: 26, crumbling: true },
+                    { type: 'rect', x: 40, y: 600, w: 140, h: 25, angle: -0.2, crumbling: true },
+                    { type: 'moving-rect', x: 180, y: 360, w: 120, h: 25, angle: 0, range: 100, speed: 2, axis: 'x', crumbling: false }
+                ],
+                goal: { x: 200, y: 180, radius: 25 }
+            },
+            9: {
+                startPos: { x: 200, y: 950 },
+                scoops: [
+                    { id: 1, x: 200, y: 950, radius: 24 },
+                    { id: 2, x: 120, y: 760, radius: 24 },
+                    { id: 3, x: 280, y: 570, radius: 24 },
+                    { id: 4, x: 100, y: 380, radius: 24 }
+                ],
+                obstacles: [
+                    { type: 'spinner', x: 200, y: 860, length: 110, speed: 2.2, angle: 0 },
+                    { type: 'rect', x: 220, y: 670, w: 140, h: 25, angle: -0.1, crumbling: true },
+                    { type: 'bumper', x: 100, y: 480, radius: 24, crumbling: true },
+                    { type: 'rect', x: 200, y: 280, w: 160, h: 25, angle: 0.15, crumbling: true }
+                ],
+                goal: { x: 200, y: 180, radius: 25 }
+            },
+            10: {
+                startPos: { x: 200, y: 1000 },
+                scoops: [
+                    { id: 1, x: 200, y: 1000, radius: 24 },
+                    { id: 2, x: 300, y: 800, radius: 24 },
+                    { id: 3, x: 100, y: 600, radius: 24 },
+                    { id: 4, x: 300, y: 400, radius: 24 }
+                ],
+                obstacles: [
+                    { type: 'rect', x: 20, y: 880, w: 140, h: 25, angle: 0.15, crumbling: true },
+                    { type: 'spinner', x: 200, y: 700, length: 100, speed: -1.8, angle: 0.5 },
+                    { type: 'rect', x: 240, y: 500, w: 130, h: 25, angle: -0.1, crumbling: true },
+                    { type: 'bumper', x: 100, y: 300, radius: 28, crumbling: true }
+                ],
+                goal: { x: 200, y: 180, radius: 25 }
+            },
+            11: {
+                startPos: { x: 200, y: 1100 },
+                scoops: [
+                    { id: 1, x: 200, y: 1100, radius: 24 },
+                    { id: 2, x: 100, y: 920, radius: 24 },
+                    { id: 3, x: 300, y: 740, radius: 24 },
+                    { id: 4, x: 100, y: 560, radius: 24 },
+                    { id: 5, x: 300, y: 380, radius: 24 }
+                ],
+                obstacles: [
+                    { type: 'rect', x: 240, y: 1000, w: 120, h: 25, angle: -0.1, crumbling: true },
+                    { type: 'moving-rect', x: 40, y: 830, w: 120, h: 25, angle: 0, range: 160, speed: 2.5, axis: 'x', crumbling: true },
+                    { type: 'spinner', x: 200, y: 650, length: 115, speed: 1.6, angle: 0 },
+                    { type: 'rect', x: 30, y: 460, w: 140, h: 25, angle: 0.1, crumbling: true }
+                ],
+                windDrafts: [
+                    { x: 50, y: 640, w: 80, h: 200, forceY: -0.5 }
+                ],
+                goal: { x: 200, y: 180, radius: 25 }
+            },
+            12: {
+                startPos: { x: 200, y: 1200 },
+                scoops: [
+                    { id: 1, x: 200, y: 1200, radius: 24 },
+                    { id: 2, x: 300, y: 1020, radius: 24 },
+                    { id: 3, x: 100, y: 840, radius: 24 },
+                    { id: 4, x: 300, y: 660, radius: 24 },
+                    { id: 5, x: 100, y: 480, radius: 24 }
+                ],
+                obstacles: [
+                    { type: 'rect', x: 20, y: 1100, w: 150, h: 25, angle: 0.2, crumbling: true },
+                    { type: 'bumper', x: 200, y: 930, radius: 30, crumbling: true },
+                    { type: 'rect', x: 230, y: 750, w: 140, h: 25, angle: -0.15, crumbling: true },
+                    { type: 'spinner', x: 200, y: 570, length: 120, speed: -2, angle: 1 },
+                    { type: 'rect', x: 180, y: 390, w: 180, h: 25, angle: 0.1, crumbling: true }
+                ],
+                windDrafts: [
+                    { x: 280, y: 380, w: 70, h: 180, forceY: -0.48 }
+                ],
+                goal: { x: 200, y: 200, radius: 25 }
+            },
+
+            // ZONE 3: Glazed Porcelain Palace (Stages 13-18)
+            13: {
+                startPos: { x: 200, y: 800 },
+                scoops: [
+                    { id: 1, x: 200, y: 800, radius: 24 },
+                    { id: 2, x: 280, y: 550, radius: 24 }
+                ],
+                obstacles: [
+                    { type: 'rect', x: 40, y: 650, w: 180, h: 25, angle: 0.5, frictionless: true },
+                    { type: 'bumper', x: 100, y: 400, radius: 25, royal: true }
+                ],
+                goal: { x: 200, y: 160, radius: 25 }
+            },
+            14: {
+                startPos: { x: 200, y: 900 },
+                scoops: [
+                    { id: 1, x: 200, y: 900, radius: 24 },
+                    { id: 2, x: 100, y: 680, radius: 24 },
+                    { id: 3, x: 300, y: 460, radius: 24 }
+                ],
+                obstacles: [
+                    { type: 'rect', x: 180, y: 780, w: 180, h: 25, angle: -0.5, frictionless: true },
+                    { type: 'spinner', x: 200, y: 580, length: 100, speed: 2, angle: 0, royal: true },
+                    { type: 'rect', x: 30, y: 360, w: 180, h: 25, angle: 0.4, frictionless: true }
+                ],
+                goal: { x: 200, y: 160, radius: 25 }
+            },
+            15: {
+                startPos: { x: 200, y: 950 },
+                scoops: [
+                    { id: 1, x: 200, y: 950, radius: 24 },
+                    { id: 2, x: 300, y: 750, radius: 24 },
+                    { id: 3, x: 100, y: 550, radius: 24 }
+                ],
+                obstacles: [
+                    { type: 'rect', x: 30, y: 830, w: 180, h: 25, angle: 0.55, frictionless: true },
+                    { type: 'rect', x: 180, y: 630, w: 180, h: 25, angle: -0.55, frictionless: true },
+                    { type: 'spinner', x: 200, y: 440, length: 110, speed: -1.5, angle: 0, royal: true },
+                    { type: 'rect', x: 40, y: 280, w: 150, h: 25, angle: 0.3, frictionless: true }
+                ],
+                goal: { x: 200, y: 140, radius: 25 }
+            },
+            16: {
+                startPos: { x: 200, y: 1000 },
+                scoops: [
+                    { id: 1, x: 200, y: 1000, radius: 24 },
+                    { id: 2, x: 100, y: 800, radius: 24 },
+                    { id: 3, x: 300, y: 600, radius: 24 },
+                    { id: 4, x: 100, y: 400, radius: 24 }
+                ],
+                obstacles: [
+                    { type: 'rect', x: 180, y: 880, w: 180, h: 25, angle: -0.6, frictionless: true },
+                    { type: 'bumper', x: 220, y: 700, radius: 28, royal: true },
+                    { type: 'rect', x: 30, y: 680, w: 180, h: 25, angle: 0.6, frictionless: true },
+                    { type: 'moving-rect', x: 100, y: 500, w: 120, h: 25, angle: 0.1, range: 140, speed: 3.2, axis: 'x', royal: true }
+                ],
+                goal: { x: 200, y: 180, radius: 25 }
+            },
+            17: {
+                startPos: { x: 200, y: 1100 },
+                scoops: [
+                    { id: 1, x: 200, y: 1100, radius: 24 },
+                    { id: 2, x: 300, y: 900, radius: 24 },
+                    { id: 3, x: 100, y: 700, radius: 24 },
+                    { id: 4, x: 300, y: 500, radius: 24 }
+                ],
+                obstacles: [
+                    { type: 'rect', x: 20, y: 990, w: 180, h: 25, angle: 0.55, frictionless: true },
+                    { type: 'spinner', x: 200, y: 800, length: 120, speed: 2, angle: 0.4, royal: true },
+                    { type: 'rect', x: 200, y: 780, w: 180, h: 25, angle: -0.55, frictionless: true },
+                    { type: 'bumper', x: 200, y: 600, radius: 30, royal: true },
+                    { type: 'rect', x: 20, y: 390, w: 180, h: 25, angle: 0.45, frictionless: true }
+                ],
+                windDrafts: [
+                    { x: 300, y: 300, w: 70, h: 180, forceY: -0.5 }
+                ],
+                goal: { x: 200, y: 160, radius: 25 }
+            },
+            18: {
+                startPos: { x: 200, y: 1250 },
+                scoops: [
+                    { id: 1, x: 200, y: 1250, radius: 24 },
+                    { id: 2, x: 100, y: 1050, radius: 24 },
+                    { id: 3, x: 300, y: 850, radius: 24 },
+                    { id: 4, x: 100, y: 650, radius: 24 },
+                    { id: 5, x: 200, y: 450, radius: 24 }
+                ],
+                obstacles: [
+                    { type: 'rect', x: 180, y: 1140, w: 180, h: 25, angle: -0.65, frictionless: true },
+                    { type: 'spinner', x: 200, y: 950, length: 125, speed: 2.5, angle: 0, royal: true },
+                    { type: 'rect', x: 30, y: 930, w: 180, h: 25, angle: 0.65, frictionless: true },
+                    { type: 'moving-rect', x: 50, y: 740, w: 140, h: 25, angle: 0, range: 180, speed: 4, axis: 'x', royal: true },
+                    { type: 'bumper', x: 200, y: 550, radius: 32, royal: true },
+                    { type: 'rect', x: 50, y: 320, w: 300, h: 25, angle: 0.1, frictionless: true }
+                ],
+                windDrafts: [
+                    { x: 160, y: 220, w: 80, h: 200, forceY: -0.52 }
+                ],
+                goal: { x: 200, y: 140, radius: 25 }
+            },
+
+            // ZONE 4: Charcoal Depths (Stages 19-24)
+            19: {
+                startPos: { x: 200, y: 800 },
+                scoops: [
+                    { id: 1, x: 200, y: 800, radius: 24 },
+                    { id: 2, x: 100, y: 550, radius: 24 },
+                    { id: 3, x: 300, y: 360, radius: 24 }
+                ],
+                obstacles: [
+                    { type: 'rect', x: 30, y: 640, w: 130, h: 25, angle: 0.1, volcanic: true },
+                    { type: 'rect', x: 240, y: 440, w: 130, h: 25, angle: -0.1, volcanic: true }
+                ],
+                heatVents: [
+                    { x: 180, y: 460, w: 60, h: 280, forceY: -0.8 }
+                ],
+                goal: { x: 200, y: 160, radius: 25 }
+            },
+            20: {
+                startPos: { x: 200, y: 900 },
+                scoops: [
+                    { id: 1, x: 200, y: 900, radius: 24 },
+                    { id: 2, x: 300, y: 700, radius: 24 },
+                    { id: 3, x: 100, y: 480, radius: 24 }
+                ],
+                obstacles: [
+                    { type: 'moving-rect', x: 150, y: 780, w: 100, h: 25, angle: 0, range: 110, speed: 2, axis: 'x', volcanic: true },
+                    { type: 'rect', x: 30, y: 580, w: 150, h: 25, angle: 0.15, volcanic: true }
+                ],
+                heatVents: [
+                    { x: 280, y: 520, w: 50, h: 320, forceY: -0.75 }
+                ],
+                goal: { x: 200, y: 200, radius: 25 }
+            },
+            21: {
+                startPos: { x: 200, y: 1000 },
+                scoops: [
+                    { id: 1, x: 200, y: 1000, radius: 24 },
+                    { id: 2, x: 100, y: 800, radius: 24 },
+                    { id: 3, x: 300, y: 560, radius: 24 }
+                ],
+                obstacles: [
+                    { type: 'spinner', x: 200, y: 880, length: 110, speed: 1.8, angle: 0, volcanic: true },
+                    { type: 'moving-rect', x: 140, y: 680, w: 120, h: 25, angle: 0, range: 130, speed: 2.8, axis: 'x', volcanic: true }
+                ],
+                heatVents: [
+                    { x: 50, y: 620, w: 60, h: 320, forceY: -0.85 },
+                    { x: 320, y: 380, w: 65, h: 300, forceY: -0.8 }
+                ],
+                goal: { x: 200, y: 180, radius: 25 }
+            },
+            22: {
+                startPos: { x: 200, y: 1000 },
+                scoops: [
+                    { id: 1, x: 200, y: 1000, radius: 24 },
+                    { id: 2, x: 300, y: 820, radius: 24 },
+                    { id: 3, x: 100, y: 600, radius: 24 },
+                    { id: 4, x: 300, y: 380, radius: 24 }
+                ],
+                obstacles: [
+                    { type: 'rect', x: 40, y: 900, w: 120, h: 25, angle: -0.15, volcanic: true },
+                    { type: 'moving-rect', x: 50, y: 720, w: 130, h: 25, angle: 0.1, range: 140, speed: 3.2, axis: 'x', volcanic: true },
+                    { type: 'spinner', x: 200, y: 500, length: 105, speed: -2, angle: 1.5, volcanic: true }
+                ],
+                heatVents: [
+                    { x: 280, y: 460, w: 60, h: 260, forceY: -0.82 }
+                ],
+                goal: { x: 200, y: 160, radius: 25 }
+            },
+            23: {
+                startPos: { x: 200, y: 1100 },
+                scoops: [
+                    { id: 1, x: 200, y: 1100, radius: 24 },
+                    { id: 2, x: 300, y: 900, radius: 24 },
+                    { id: 3, x: 100, y: 700, radius: 24 },
+                    { id: 4, x: 300, y: 500, radius: 24 }
+                ],
+                obstacles: [
+                    { type: 'rect', x: 20, y: 990, w: 150, h: 25, angle: 0.2, volcanic: true },
+                    { type: 'spinner', x: 200, y: 800, length: 120, speed: 2, angle: 0.4, volcanic: true },
+                    { type: 'moving-rect', x: 100, y: 600, w: 120, h: 25, angle: -0.1, range: 150, speed: 3, axis: 'x', volcanic: true }
+                ],
+                heatVents: [
+                    { x: 50, y: 780, w: 65, h: 280, forceY: -0.8 },
+                    { x: 280, y: 360, w: 70, h: 260, forceY: -0.85 }
+                ],
+                goal: { x: 200, y: 180, radius: 25 }
+            },
+            24: {
+                startPos: { x: 200, y: 1200 },
+                scoops: [
+                    { id: 1, x: 200, y: 1200, radius: 24 },
+                    { id: 2, x: 100, y: 1000, radius: 24 },
+                    { id: 3, x: 300, y: 800, radius: 24 },
+                    { id: 4, x: 100, y: 600, radius: 24 },
+                    { id: 5, x: 200, y: 420, radius: 24 }
+                ],
+                obstacles: [
+                    { type: 'spinner', x: 200, y: 1100, length: 120, speed: 2.5, angle: 0, volcanic: true },
+                    { type: 'moving-rect', x: 50, y: 900, w: 140, h: 25, angle: 0, range: 180, speed: 3.5, axis: 'x', volcanic: true },
+                    { type: 'bumper', x: 200, y: 700, radius: 28, volcanic: true }
+                ],
+                heatVents: [
+                    { x: 80, y: 480, w: 70, h: 420, forceY: -0.9 },
+                    { x: 270, y: 280, w: 70, h: 420, forceY: -0.9 }
+                ],
+                goal: { x: 200, y: 140, radius: 25 }
+            },
+
+            // ZONE 5: Bioluminescent Caves (Stages 25-30)
+            25: {
+                startPos: { x: 200, y: 800 },
+                scoops: [
+                    { id: 1, x: 200, y: 800, radius: 24 },
+                    { id: 2, x: 280, y: 550, radius: 24 }
+                ],
+                fungiTrampolines: [
+                    { x: 100, y: 680, radius: 28, launchAngle: -Math.PI/4, force: 11.5 }
+                ],
+                obstacles: [
+                    { type: 'rect', x: 200, y: 440, w: 140, h: 25, angle: -0.2, cave: true }
+                ],
+                goal: { x: 200, y: 180, radius: 25 }
+            },
+            26: {
+                startPos: { x: 200, y: 900 },
+                scoops: [
+                    { id: 1, x: 200, y: 900, radius: 24 },
+                    { id: 2, x: 100, y: 700, radius: 24 },
+                    { id: 3, x: 300, y: 480, radius: 24 }
+                ],
+                fungiTrampolines: [
+                    { x: 300, y: 800, radius: 28, launchAngle: -Math.PI*0.75, force: 11.0 },
+                    { x: 100, y: 580, radius: 28, launchAngle: -Math.PI*0.25, force: 11.0 }
+                ],
+                obstacles: [
+                    { type: 'rect', x: 150, y: 380, w: 160, h: 25, angle: 0.1, cave: true }
+                ],
+                goal: { x: 200, y: 160, radius: 25 }
+            },
+            27: {
+                startPos: { x: 200, y: 950 },
+                scoops: [
+                    { id: 1, x: 200, y: 950, radius: 24 },
+                    { id: 2, x: 300, y: 750, radius: 24 },
+                    { id: 3, x: 100, y: 550, radius: 24 }
+                ],
+                fungiTrampolines: [
+                    { x: 110, y: 840, radius: 28, launchAngle: -Math.PI*0.3, force: 12.0 },
+                    { x: 290, y: 640, radius: 28, launchAngle: -Math.PI*0.7, force: 12.0 }
+                ],
+                obstacles: [
+                    { type: 'spinner', x: 200, y: 450, length: 115, speed: 1.8, angle: 0.5, cave: true }
+                ],
+                goal: { x: 200, y: 160, radius: 25 }
+            },
+            28: {
+                startPos: { x: 200, y: 1000 },
+                scoops: [
+                    { id: 1, x: 200, y: 1000, radius: 24 },
+                    { id: 2, x: 100, y: 800, radius: 24 },
+                    { id: 3, x: 300, y: 600, radius: 24 },
+                    { id: 4, x: 100, y: 400, radius: 24 }
+                ],
+                fungiTrampolines: [
+                    { x: 300, y: 880, radius: 28, launchAngle: -Math.PI*0.7, force: 11.5 },
+                    { x: 100, y: 680, radius: 28, launchAngle: -Math.PI*0.3, force: 11.5 },
+                    { x: 300, y: 480, radius: 28, launchAngle: -Math.PI*0.7, force: 11.5 }
+                ],
+                obstacles: [
+                    { type: 'moving-rect', x: 100, y: 520, w: 120, h: 25, angle: 0.1, range: 130, speed: 2.8, axis: 'x', cave: true }
+                ],
+                goal: { x: 200, y: 180, radius: 25 }
+            },
+            29: {
+                startPos: { x: 200, y: 1100 },
+                scoops: [
+                    { id: 1, x: 200, y: 1100, radius: 24 },
+                    { id: 2, x: 300, y: 900, radius: 24 },
+                    { id: 3, x: 100, y: 700, radius: 24 },
+                    { id: 4, x: 300, y: 500, radius: 24 }
+                ],
+                fungiTrampolines: [
+                    { x: 80, y: 980, radius: 30, launchAngle: -Math.PI*0.25, force: 12.5 },
+                    { x: 220, y: 780, radius: 30, launchAngle: -Math.PI*0.75, force: 12.5 }
+                ],
+                obstacles: [
+                    { type: 'rect', x: 20, y: 580, w: 160, h: 25, angle: 0.25, cave: true },
+                    { type: 'spinner', x: 200, y: 380, length: 110, speed: -2, angle: 0, cave: true }
+                ],
+                goal: { x: 200, y: 150, radius: 25 }
+            },
+            30: {
+                startPos: { x: 200, y: 1250 },
+                scoops: [
+                    { id: 1, x: 200, y: 1250, radius: 24 },
+                    { id: 2, x: 100, y: 1050, radius: 24 },
+                    { id: 3, x: 300, y: 850, radius: 24 },
+                    { id: 4, x: 100, y: 650, radius: 24 },
+                    { id: 5, x: 200, y: 450, radius: 24 }
+                ],
+                fungiTrampolines: [
+                    { x: 200, y: 1140, radius: 32, launchAngle: -Math.PI/2, force: 13.5 },
+                    { x: 80, y: 750, radius: 30, launchAngle: -Math.PI*0.25, force: 12.5 }
+                ],
+                obstacles: [
+                    { type: 'rect', x: 180, y: 960, w: 180, h: 25, angle: -0.65, frictionless: true },
+                    { type: 'rect', x: 30, y: 550, w: 150, h: 25, angle: 0.1, crumbling: true }
+                ],
+                heatVents: [
+                    { x: 280, y: 520, w: 60, h: 360, forceY: -0.85 }
+                ],
+                goal: { x: 200, y: 140, radius: 25 }
+            }
+        };
+
+        // Responsive Canvas Scaling
+        function resizeCanvas() {
+            const rect = canvas.parentNode.getBoundingClientRect();
+            const dpr = window.devicePixelRatio || 1;
+            canvas.width = rect.width * dpr;
+            canvas.height = rect.height * dpr;
+            ctx.scale(dpr, dpr);
+            
+            canvas.style.width = `${rect.width}px`;
+            canvas.style.height = `${rect.height}px`;
+        }
+
+        window.addEventListener('resize', resizeCanvas);
+        window.addEventListener('load', () => {
+            resizeCanvas();
+            loadLevel(1);
+        });
+
+        // --- PARTICLE EMITTERS ---
+        function createParticles(x, y, color = '#dfd9cd', count = 15, speed = 3) {
+            for (let i = 0; i < count; i++) {
+                const angle = Math.random() * Math.PI * 2;
+                const force = (0.3 + Math.random() * 0.7) * speed;
+                gameState.particleEmitters.push({
+                    x: x,
+                    y: y,
+                    vx: Math.cos(angle) * force,
+                    vy: Math.sin(angle) * force,
+                    radius: Math.random() * 3 + 2,
+                    alpha: 1,
+                    color: color,
+                    decay: 0.02 + Math.random() * 0.03
+                });
+            }
+        }
+
+        // Tactile raw clay chunks kicked off from soft deformation smashes
+        function triggerClayDebris(x, y, color = '#dfd9cd', count = 6) {
+            for (let i = 0; i < count; i++) {
+                const angle = Math.random() * Math.PI * 2;
+                const force = 1.5 + Math.random() * 2.5;
+                const size = 3 + Math.random() * 6;
+                // Generate a textured irregular polygon shape coordinates
+                const points = [];
+                const vertices = 3 + Math.floor(Math.random() * 3); // 3 to 5 sided shards
+                for(let v = 0; v < vertices; v++) {
+                    const a = (v / vertices) * Math.PI * 2 + (Math.random() - 0.5) * 0.4;
+                    const r = size * (0.6 + Math.random() * 0.5);
+                    points.push({ x: Math.cos(a) * r, y: Math.sin(a) * r });
+                }
+
+                gameState.clayDebris.push({
+                    x: x,
+                    y: y,
+                    vx: Math.cos(angle) * force,
+                    vy: Math.sin(angle) * force - 1.5, // slightly upward biased
+                    rotation: Math.random() * Math.PI * 2,
+                    rotSpeed: (Math.random() - 0.5) * 0.15,
+                    points: points,
+                    alpha: 1.0,
+                    decay: 0.015 + Math.random() * 0.02,
+                    color: color
+                });
+            }
+        }
+
+        // --- PERSISTENT PIGMENT AND SLIP PAINT TRAILS ---
+        function getZonePaintColor() {
+            const levelNum = gameState.currentLevel;
+            if (levelNum >= 25) return 'rgba(6, 182, 212, 0.45)';
+            if (levelNum >= 19) return 'rgba(234, 88, 12, 0.6)';
+            if (levelNum >= 13) return 'rgba(29, 78, 216, 0.45)';
+            if (levelNum >= 7)  return 'rgba(211, 106, 74, 0.55)';
+            return 'rgba(141, 131, 114, 0.4)';
+        }
+
+        function triggerSplat(x, y, intensity) {
+            const color = getZonePaintColor();
+            const count = Math.min(12, Math.floor(intensity * 1.5) + 3);
+            for (let i = 0; i < count; i++) {
+                const angle = Math.random() * Math.PI * 2;
+                const dist = Math.random() * (intensity * 2.8);
+                const r = Math.random() * 5 + 1.5;
+                gameState.paintTrails.push({
+                    x: x + Math.cos(angle) * dist,
+                    y: y + Math.sin(angle) * dist,
+                    radius: r,
+                    color: color
+                });
+            }
+            if (gameState.paintTrails.length > 3000) {
+                gameState.paintTrails.shift();
+            }
+        }
+
+        function triggerTrail(x, y) {
+            const color = getZonePaintColor();
+            gameState.paintTrails.push({
+                x: x,
+                y: y,
+                radius: gameState.marble.radius * 0.65,
+                color: color
+            });
+            if (gameState.paintTrails.length > 3000) {
+                gameState.paintTrails.shift();
+            }
+        }
+
+        function loadLevel(levelNum) {
+            const data = LEVELS_DATA[levelNum];
+            if (!data) return;
+
+            if (gameState.currentLevel !== levelNum) {
+                gameState.paintTrails = [];
+            }
+
+            gameState.currentLevel = levelNum;
+            gameState.flings = 0;
+            gameState.transitioning = false;
+            
+            gameState.scoops = data.scoops.map(s => ({ ...s }));
+            gameState.goal = { ...data.goal };
+            
+            gameState.obstacles = data.obstacles.map(obs => {
+                const copy = { ...obs };
+                if (obs.type === 'moving-rect' || obs.type === 'moving-circle') {
+                    copy.startX = obs.x;
+                    copy.startY = obs.y;
+                    copy.t = 0;
+                }
+                if (obs.type === 'spinner') {
+                    copy.currentAngle = obs.angle;
+                }
+                // Add physical spring oscillation / wobble parameters to each platform
+                copy.wiggleX = 0;
+                copy.wiggleY = 0;
+                copy.wiggleVX = 0;
+                copy.wiggleVY = 0;
+                copy.wiggleAngle = 0;
+                copy.wiggleVAngle = 0;
+
+                if (obs.crumbling) {
+                    copy.crumbleState = 'stable';
+                    copy.crumbleTimer = 1.5;
+                    copy.shakeX = 0;
+                    copy.shakeY = 0;
+                    copy.opacity = 1.0;
+                }
+                return copy;
+            });
+
+            gameState.windDrafts = (data.windDrafts || []).map(w => ({ ...w }));
+            gameState.heatVents = (data.heatVents || []).map(hv => ({ ...hv }));
+            gameState.fungiTrampolines = (data.fungiTrampolines || []).map(ft => ({ ...ft, squish: 0, squishVX: 0 }));
+            gameState.particleEmitters = [];
+            gameState.clayDebris = [];
+
+            const firstScoop = gameState.scoops[0];
+            gameState.activeScoop = firstScoop;
+
+            gameState.marble.x = firstScoop.x;
+            gameState.marble.y = firstScoop.y;
+            gameState.marble.vx = 0;
+            gameState.marble.vy = 0;
+            gameState.marble.anchored = true;
+            gameState.marble.targetScoopId = firstScoop.id;
+
+            // Reset Soft-body squish springs
+            gameState.marble.squishX = 1.0;
+            gameState.marble.squishY = 1.0;
+            gameState.marble.squishVX = 0.0;
+            gameState.marble.squishVY = 0.0;
+            gameState.marble.angle = 0;
+
+            const rect = canvas.getBoundingClientRect();
+            const scale = (rect.width > 0) ? (rect.width / VIRTUAL_WIDTH) : 1;
+            const viewportHeight = (rect.height > 0) ? (rect.height / scale) : VIRTUAL_HEIGHT;
+
+            gameState.cameraY = firstScoop.y - viewportHeight + 180;
+            gameState.targetCameraY = gameState.cameraY;
+
+            const badge = document.getElementById('theme-indicator');
+            const mainTitle = document.getElementById('title-main');
+            
+            if (levelNum >= 25) {
+                document.documentElement.style.setProperty('--theme-bg', '#0d131e');
+                document.documentElement.style.setProperty('--vignette-color', 'rgba(6, 182, 212, 0.18)');
+                badge.innerText = "Bioluminescent Caves";
+                badge.className = "theme-badge bg-cyan-950 text-cyan-400 border border-cyan-800 mt-0.5";
+                mainTitle.className = "text-cyan-400 font-bold tracking-tight";
+            } else if (levelNum >= 19) {
+                document.documentElement.style.setProperty('--theme-bg', '#1e1b18');
+                document.documentElement.style.setProperty('--vignette-color', 'rgba(234, 88, 12, 0.18)');
+                badge.innerText = "Charcoal Depths";
+                badge.className = "theme-badge bg-orange-950 text-orange-400 border border-orange-800 mt-0.5";
+                mainTitle.className = "text-orange-500 font-bold tracking-tight";
+            } else if (levelNum >= 13) {
+                document.documentElement.style.setProperty('--theme-bg', '#eaf0f6');
+                document.documentElement.style.setProperty('--vignette-color', 'rgba(15, 76, 129, 0.12)');
+                badge.innerText = "Glazed Porcelain Palace";
+                badge.className = "theme-badge bg-blue-100 text-blue-700 border border-blue-200 mt-0.5";
+                mainTitle.className = "text-blue-800 font-bold tracking-tight";
+            } else if (levelNum >= 7) {
+                document.documentElement.style.setProperty('--theme-bg', '#f4ebe4');
+                document.documentElement.style.setProperty('--vignette-color', 'rgba(211, 106, 74, 0.15)');
+                badge.innerText = "Terracotta Canyons";
+                badge.className = "theme-badge bg-orange-100 text-orange-700 border border-orange-200 mt-0.5";
+                mainTitle.className = "text-orange-800 font-bold tracking-tight";
+            } else {
+                document.documentElement.style.setProperty('--theme-bg', '#f5f2eb');
+                document.documentElement.style.setProperty('--vignette-color', 'rgba(139, 126, 102, 0.15)');
+                badge.innerText = "Classic Pottery";
+                badge.className = "theme-badge bg-stone-200 text-stone-600 border border-stone-300 mt-0.5";
+                mainTitle.className = "text-stone-700 font-bold tracking-tight";
+            }
+
+            gameState.decorations = [];
+            const count = (levelNum >= 19) ? 60 : 40;
+            for (let i = 0; i < count; i++) {
+                gameState.decorations.push({
+                    x: Math.random() * VIRTUAL_WIDTH,
+                    y: (Math.random() * (VIRTUAL_HEIGHT * 3.5)) - (VIRTUAL_HEIGHT * 1.5),
+                    radius: Math.random() * 4 + 1.5,
+                    alpha: (levelNum >= 19) ? 0.08 + Math.random() * 0.1 : 0.03 + Math.random() * 0.07,
+                    speedY: (levelNum >= 19 && levelNum <= 24) ? -0.4 - Math.random() * 0.5 : 0
+                });
+            }
+
+            document.getElementById('level-display').innerText = levelNum;
+            document.getElementById('slingshots-display').innerText = `Flings: 0`;
+            document.getElementById('stage-progress').innerText = `Stage: ${levelNum} / ${gameState.maxLevels}`;
+            
+            updateHint();
+        }
+
+        function updateHint() {
+            const hint = document.getElementById('instruction-hint');
+            if (gameState.currentLevel <= 6) {
+                hint.innerText = "Fling to roll down slopes and land safely! Real-time shadows shift as you move.";
+            } else if (gameState.currentLevel <= 12) {
+                hint.innerText = "Only landing on the top of Terracotta platforms collapses them. Under-clapping is safe!";
+            } else if (gameState.currentLevel <= 18) {
+                hint.innerText = "Glossy blue porcelain slides have zero friction. Build up insane speeds!";
+            } else if (gameState.currentLevel <= 24) {
+                hint.innerText = "Propel vertically through volcanic heat draft tunnels!";
+            } else {
+                hint.innerText = "Spring sideways using the elastic glowing mushroom caps!";
+            }
+        }
+
+        // --- GEOMETRIC COLLISION HELPERS ---
+        function checkCircleLineCollision(circle, x1, y1, x2, y2) {
+            const ldx = x2 - x1;
+            const ldy = y2 - y1;
+            const lineLengthSq = ldx * ldx + ldy * ldy;
+            if (lineLengthSq === 0) return null;
+
+            let t = ((circle.x - x1) * ldx + (circle.y - y1) * ldy) / lineLengthSq;
+            t = Math.max(0, Math.min(1, t));
+
+            const projX = x1 + t * ldx;
+            const projY = y1 + t * ldy;
+
+            const distSq = (circle.x - projX) * (circle.x - projX) + (circle.y - projY) * (circle.y - projY);
+            if (distSq < circle.radius * circle.radius) {
+                const dist = Math.sqrt(distSq);
+                return {
+                    collided: true,
+                    closestX: projX,
+                    closestY: projY,
+                    normalX: dist > 0 ? (circle.x - projX) / dist : 0,
+                    normalY: dist > 0 ? (circle.y - projY) / dist : -1,
+                    depth: circle.radius - dist
+                };
+            }
+            return null;
+        }
+
+        function rotatePoint(px, py, cx, cy, angle) {
+            const cos = Math.cos(angle);
+            const sin = Math.sin(angle);
+            return {
+                x: cos * (px - cx) - sin * (py - cy) + cx,
+                y: sin * (px - cx) + cos * (py - cy) + cy
+            };
+        }
+
+        // --- GAME LOOP & UPDATES ---
+        function update() {
+            gameState.heatHazeTicks += 0.05;
+
+            // If there is no drag or interaction, orbit the light source gently around the workspace
+            if (!gameState.isDragging) {
+                const centerOrbitY = gameState.cameraY + 150;
+                const radius = 240;
+                const speed = 0.015;
+                gameState.lightSource.x = 200 + Math.cos(Date.now() * speed * 0.1) * radius;
+                gameState.lightSource.y = centerOrbitY + Math.sin(Date.now() * speed * 0.1) * (radius * 0.4);
+            }
+
+            // Marble Soft-Body Spring Oscillations
+            const springTension = 0.14;
+            const springDamping = 0.83;
+
+            // Update squish velocity toward neutral 1.0 shape
+            gameState.marble.squishVX += (1.0 - gameState.marble.squishX) * springTension;
+            gameState.marble.squishVY += (1.0 - gameState.marble.squishY) * springTension;
+            gameState.marble.squishVX *= springDamping;
+            gameState.marble.squishVY *= springDamping;
+
+            gameState.marble.squishX += gameState.marble.squishVX;
+            gameState.marble.squishY += gameState.marble.squishVY;
+
+            // Speed-based directional stretch
+            if (!gameState.marble.anchored) {
+                const speed = Math.sqrt(gameState.marble.vx * gameState.marble.vx + gameState.marble.vy * gameState.marble.vy);
+                if (speed > 1.5) {
+                    const stretchAmt = Math.min(speed * 0.025, 0.35);
+                    gameState.marble.squishX = 1.0 - stretchAmt;
+                    gameState.marble.squishY = 1.0 + stretchAmt;
+                    gameState.marble.angle = Math.atan2(gameState.marble.vy, gameState.marble.vx) - Math.PI / 2;
+                } else {
+                    gameState.marble.angle = 0;
+                }
+            } else {
+                gameState.marble.angle = 0;
+            }
+
+            // Update camera smoothly
+            const rect = canvas.getBoundingClientRect();
+            const scale = (rect.width > 0) ? (rect.width / VIRTUAL_WIDTH) : 1;
+            const viewportHeight = (rect.height > 0) ? (rect.height / scale) : VIRTUAL_HEIGHT;
+
+            let desiredCameraY = gameState.marble.y - viewportHeight + 180;
+            const activeLevelData = LEVELS_DATA[gameState.currentLevel];
+            const bottomMargin = Math.max(800, activeLevelData.startPos.y) - viewportHeight + 100;
+            desiredCameraY = Math.min(bottomMargin, desiredCameraY);
+
+            gameState.targetCameraY = desiredCameraY;
+            gameState.cameraY += (gameState.targetCameraY - gameState.cameraY) * 0.1;
+
+            // Update rising ashes
+            gameState.decorations.forEach(dot => {
+                if (dot.speedY) {
+                    dot.y += dot.speedY;
+                    if (dot.y < gameState.cameraY - 50) {
+                        dot.y = gameState.cameraY + viewportHeight + 50;
+                    }
+                }
+            });
+
+            // Handle anchor pull-back physics
+            if (gameState.marble.anchored && gameState.marble.targetScoopId !== null) {
+                const scoop = gameState.scoops.find(s => s.id === gameState.marble.targetScoopId);
+                if (scoop) {
+                    if (!gameState.isDragging) {
+                        gameState.marble.x += (scoop.x - gameState.marble.x) * 0.25;
+                        gameState.marble.y += (scoop.y - gameState.marble.y) * 0.25;
+                        gameState.marble.vx = 0;
+                        gameState.marble.vy = 0;
+                    }
+                }
+            } else {
+                if (gameState.isDragging) {
+                    gameState.marble.vx = 0;
+                    gameState.marble.vy = 0;
+                } else {
+                    gameState.marble.vy += GRAVITY;
+                    gameState.marble.vx *= AIR_RESISTANCE;
+                    gameState.marble.vy *= AIR_RESISTANCE;
+
+                    gameState.marble.x += gameState.marble.vx;
+                    gameState.marble.y += gameState.marble.vy;
+                }
+
+                // Process Wind Drafts
+                gameState.windDrafts.forEach(wind => {
+                    if (gameState.marble.x >= wind.x && gameState.marble.x <= wind.x + wind.w &&
+                        gameState.marble.y >= wind.y && gameState.marble.y <= wind.y + wind.h) {
+                        gameState.marble.vy += wind.forceY;
+                        if (Math.random() < 0.15) {
+                            gameState.particleEmitters.push({
+                                x: gameState.marble.x + (Math.random() - 0.5) * 10,
+                                y: gameState.marble.y + 10,
+                                vx: (Math.random() - 0.5) * 1,
+                                vy: wind.forceY * 4,
+                                radius: Math.random() * 2 + 1,
+                                alpha: 0.6,
+                                color: (gameState.currentLevel >= 13) ? 'rgba(255,255,255,0.7)' : 'rgba(211,106,74,0.3)',
+                                decay: 0.04
+                            });
+                        }
+                    }
+                });
+
+                // Process Volcanic Heat Vents
+                gameState.heatVents.forEach(vent => {
+                    if (gameState.marble.x >= vent.x && gameState.marble.x <= vent.x + vent.w &&
+                        gameState.marble.y >= vent.y && gameState.marble.y <= vent.y + vent.h) {
+                        gameState.marble.vy += vent.forceY;
+                        if (Math.random() < 0.35) {
+                            gameState.particleEmitters.push({
+                                x: vent.x + Math.random() * vent.w,
+                                y: gameState.marble.y + 30,
+                                vx: (Math.random() - 0.5) * 2,
+                                vy: -4 - Math.random() * 4,
+                                radius: Math.random() * 3 + 1,
+                                alpha: 0.8,
+                                color: ['#f97316', '#ea580c', '#f59e0b'][Math.floor(Math.random() * 3)],
+                                decay: 0.03
+                            });
+                        }
+                    }
+                });
+
+                // Void limit checks
+                const activeLevelData = LEVELS_DATA[gameState.currentLevel];
+                const bottomDeadZone = Math.max(850, activeLevelData.startPos.y) + 120;
+                
+                if (gameState.marble.y > bottomDeadZone) {
+                    audio.playThud(0.3, 80);
+                    const particleCol = (gameState.currentLevel >= 25) ? '#06b6d4' : (gameState.currentLevel >= 19) ? '#ea580c' : (gameState.currentLevel >= 13) ? '#cbd5e1' : (gameState.currentLevel >= 7) ? '#d36a4a' : '#dbd4c4';
+                    createParticles(gameState.marble.x, bottomDeadZone - 10, particleCol, 20, 4);
+                    triggerClayDebris(gameState.marble.x, bottomDeadZone - 10, particleCol, 5);
+                    triggerSplat(gameState.marble.x, bottomDeadZone, 8);
+                    respawnAtScoop();
+                }
+
+                if (gameState.marble.x < gameState.marble.radius) {
+                    gameState.marble.x = gameState.marble.radius;
+                    gameState.marble.vx = -gameState.marble.vx * 0.5;
+                    triggerWallClack();
+                    triggerSplat(0, gameState.marble.y, Math.abs(gameState.marble.vx) * 1.5);
+                    // Squish along X-axis on side-impact
+                    gameState.marble.squishX = 0.5;
+                    gameState.marble.squishY = 1.35;
+                } else if (gameState.marble.x > VIRTUAL_WIDTH - gameState.marble.radius) {
+                    gameState.marble.x = VIRTUAL_WIDTH - gameState.marble.radius;
+                    gameState.marble.vx = -gameState.marble.vx * 0.5;
+                    triggerWallClack();
+                    triggerSplat(VIRTUAL_WIDTH, gameState.marble.y, Math.abs(gameState.marble.vx) * 1.5);
+                    // Squish along X-axis on side-impact
+                    gameState.marble.squishX = 0.5;
+                    gameState.marble.squishY = 1.35;
+                }
+            }
+
+            // Update obstacles (movement & physical wiggles)
+            gameState.obstacles.forEach(obs => {
+                if (obs.type === 'moving-rect') {
+                    obs.t += 0.01 * obs.speed;
+                    const offset = Math.sin(obs.t) * obs.range;
+                    if (obs.axis === 'x') {
+                        obs.x = obs.startX + offset;
+                    } else {
+                        obs.y = obs.startY + offset;
+                    }
+                } else if (obs.type === 'spinner') {
+                    obs.currentAngle += 0.01 * obs.speed;
+                }
+
+                // Smoothly decay platform tilt spring wiggles
+                obs.wiggleVX += (0 - obs.wiggleX) * 0.12;
+                obs.wiggleVY += (0 - obs.wiggleY) * 0.12;
+                obs.wiggleVAngle += (0 - obs.wiggleAngle) * 0.15;
+
+                obs.wiggleVX *= 0.82;
+                obs.wiggleVY *= 0.82;
+                obs.wiggleVAngle *= 0.80;
+
+                obs.wiggleX += obs.wiggleVX;
+                obs.wiggleY += obs.wiggleVY;
+                obs.wiggleAngle += obs.wiggleVAngle;
+
+                if (obs.crumbling && obs.crumbleState === 'triggered') {
+                    obs.crumbleTimer -= 1/60;
+                    obs.shakeX = (Math.random() - 0.5) * 5;
+                    obs.shakeY = (Math.random() - 0.5) * 5;
+                    obs.opacity = Math.max(0, obs.crumbleTimer / 1.5);
+
+                    if (obs.crumbleTimer <= 0) {
+                        obs.crumbleState = 'crumbled';
+                        obs.crumbleTimer = 0;
+                        createParticles(obs.x + (obs.w || obs.radius || 0)/2, obs.y + (obs.h || obs.radius || 0)/2, '#d36a4a', 25, 3);
+                        triggerClayDebris(obs.x + (obs.w || obs.radius || 0)/2, obs.y + (obs.h || obs.radius || 0)/2, '#d36a4a', 8);
+                        triggerSplat(obs.x + (obs.w || obs.radius || 0)/2, obs.y + (obs.h || obs.radius || 0)/2, 6);
+                    }
+                }
+            });
+
+            // Update Fungi Trampolines with spring decay wobbles
+            gameState.fungiTrampolines.forEach(ft => {
+                ft.squishVX += (0 - ft.squish) * 0.14;
+                ft.squishVX *= 0.83;
+                ft.squish += ft.squishVX;
+
+                if (!gameState.marble.anchored) {
+                    const dx = gameState.marble.x - ft.x;
+                    const dy = gameState.marble.y - ft.y;
+                    const dist = Math.sqrt(dx * dx + dy * dy);
+                    const minDist = gameState.marble.radius + ft.radius;
+
+                    if (dist < minDist) {
+                        ft.squish = -0.55; // Squeezed downwards
+                        audio.playFungiSplat();
+                        
+                        const nx = dx / dist;
+                        const ny = dy / dist;
+                        gameState.marble.x = ft.x + nx * minDist;
+                        gameState.marble.y = ft.y + ny * minDist;
+
+                        // Sling sideways
+                        gameState.marble.vx = Math.cos(ft.launchAngle) * ft.force;
+                        gameState.marble.vy = Math.sin(ft.launchAngle) * ft.force;
+
+                        // Soft-body squish along launch vector
+                        gameState.marble.squishY = 0.45;
+                        gameState.marble.squishX = 1.45;
+
+                        createParticles(ft.x + nx * ft.radius, ft.y + ny * ft.radius, '#06b6d4', 15, 3.5);
+                        triggerClayDebris(ft.x + nx * ft.radius, ft.y + ny * ft.radius, '#0891b2', 4);
+                        triggerSplat(ft.x + nx * ft.radius, ft.y + ny * ft.radius, 7);
+                    }
+                }
+            });
+
+            // Handle Collisions with obstacles (if not anchored and not crumbled)
+            if (!gameState.marble.anchored) {
+                gameState.obstacles.forEach(obs => {
+                    if (obs.crumbling && obs.crumbleState === 'crumbled') return;
+
+                    if (obs.type === 'rect' || obs.type === 'moving-rect') {
+                        const hw = obs.w / 2;
+                        const hh = obs.h / 2;
+                        const cx = obs.x + hw;
+                        const cy = obs.y + hh;
+
+                        const rotatedMarble = rotatePoint(gameState.marble.x, gameState.marble.y, cx, cy, -obs.angle);
+                        
+                        let closestX = Math.max(obs.x, Math.min(rotatedMarble.x, obs.x + obs.w));
+                        let closestY = Math.max(obs.y, Math.min(rotatedMarble.y, obs.y + obs.h));
+
+                        const dx = rotatedMarble.x - closestX;
+                        const dy = rotatedMarble.y - closestY;
+                        const dist = Math.sqrt(dx * dx + dy * dy);
+
+                        if (dist < gameState.marble.radius) {
+                            const normalRotatedX = dist > 0 ? dx / dist : 0;
+                            const normalRotatedY = dist > 0 ? dy / dist : -1;
+                            const norm = rotatePoint(normalRotatedX, normalRotatedY, 0, 0, obs.angle);
+                            const depth = gameState.marble.radius - dist;
+                            
+                            gameState.marble.x += norm.x * depth;
+                            gameState.marble.y += norm.y * depth;
+
+                            const vNormalMag = gameState.marble.vx * norm.x + gameState.marble.vy * norm.y;
+                            const vNormalX = vNormalMag * norm.x;
+                            const vNormalY = vNormalMag * norm.y;
+                            
+                            const vTangentX = gameState.marble.vx - vNormalX;
+                            const vTangentY = gameState.marble.vy - vNormalY;
+
+                            const restitution = obs.frictionless ? 0.85 : 0.35;
+                            const rollingFriction = obs.frictionless ? 0.995 : 0.96; 
+
+                            gameState.marble.vx = -vNormalX * restitution + vTangentX * rollingFriction;
+                            gameState.marble.vy = -vNormalY * restitution + vTangentY * rollingFriction;
+
+                            let tangentX = -norm.y;
+                            let tangentY = norm.x;
+                            if (tangentY < 0) {
+                                tangentX = -tangentX;
+                                tangentY = -tangentY;
+                            }
+                            
+                            const slideFactor = obs.frictionless ? 0.95 : 0.55;
+                            gameState.marble.vx += tangentX * GRAVITY * slideFactor * 2.8;
+                            gameState.marble.vy += tangentY * GRAVITY * slideFactor * 2.8;
+
+                            const speed = Math.sqrt(gameState.marble.vx * gameState.marble.vx + gameState.marble.vy * gameState.marble.vy);
+
+                            // Apply Spring-mass wiggle to the platform pivot
+                            obs.wiggleVY += norm.y * speed * 0.18;
+                            obs.wiggleVX += norm.x * speed * 0.18;
+                            obs.wiggleVAngle += (Math.random() - 0.5) * speed * 0.015;
+
+                            // Apply squash matching the impact velocity
+                            gameState.marble.squishX = 1.35;
+                            gameState.marble.squishY = 0.55;
+
+                            triggerTrail(gameState.marble.x, gameState.marble.y);
+
+                            if (obs.frictionless) {
+                                audio.playPorcelainChime();
+                                createParticles(gameState.marble.x, gameState.marble.y, '#eab308', 6, 2.5);
+                                if (speed > 1.5) {
+                                    triggerSplat(gameState.marble.x, gameState.marble.y, speed * 1.3);
+                                }
+                            } else {
+                                triggerObstacleSound();
+                                const particleCol = (gameState.currentLevel >= 25) ? '#14b8a6' : (gameState.currentLevel >= 19) ? '#451a03' : (gameState.currentLevel >= 7) ? '#e89575' : '#e4dfd3';
+                                createParticles(gameState.marble.x, gameState.marble.y, particleCol, 4, 1.5);
+                                triggerClayDebris(gameState.marble.x, gameState.marble.y, particleCol, 3);
+                                if (speed > 1.2) {
+                                    triggerSplat(gameState.marble.x, gameState.marble.y, speed);
+                                }
+                            }
+
+                            // Weight-only Top Collapse Check
+                            if (obs.crumbling && obs.crumbleState === 'stable') {
+                                if (normalRotatedY < -0.45) {
+                                    obs.crumbleState = 'triggered';
+                                    audio.playTerracottaClack();
+                                }
+                            }
+                        }
+                    } else if (obs.type === 'bumper') {
+                        const dx = gameState.marble.x - obs.x;
+                        const dy = gameState.marble.y - obs.y;
+                        const dist = Math.sqrt(dx * dx + dy * dy);
+                        const minDist = gameState.marble.radius + obs.radius;
+
+                        if (dist < minDist) {
+                            const nx = dx / dist;
+                            const ny = dy / dist;
+                            gameState.marble.x = obs.x + nx * minDist;
+                            gameState.marble.y = obs.y + ny * minDist;
+
+                            const speed = Math.sqrt(gameState.marble.vx * gameState.marble.vx + gameState.marble.vy * gameState.marble.vy);
+                            const rebound = Math.max(speed * 1.35, 8.0);
+                            gameState.marble.vx = nx * rebound;
+                            gameState.marble.vy = ny * rebound;
+
+                            // Squish the marble heavily along collision normal
+                            gameState.marble.squishY = 0.45;
+                            gameState.marble.squishX = 1.45;
+
+                            if (gameState.currentLevel >= 25) {
+                                audio.playFungiSplat();
+                            } else if (gameState.currentLevel >= 19) {
+                                audio.playVolcanicThud();
+                            } else if (gameState.currentLevel >= 13) {
+                                audio.playPorcelainChime();
+                            } else {
+                                audio.playBounce();
+                            }
+
+                            obs.squish = 0.65; // Soft Bumper compression factor
+                            const particleCol = (gameState.currentLevel >= 25) ? '#22d3ee' : (gameState.currentLevel >= 19) ? '#ea580c' : (gameState.currentLevel >= 13) ? '#3b82f6' : '#ffffff';
+                            createParticles(obs.x + nx * obs.radius, obs.y + ny * obs.radius, particleCol, 12, 3);
+                            triggerClayDebris(obs.x + nx * obs.radius, obs.y + ny * obs.radius, particleCol, 4);
+                            triggerSplat(obs.x + nx * obs.radius, obs.y + ny * obs.radius, Math.max(speed, 6));
+
+                            if (obs.crumbling && obs.crumbleState === 'stable') {
+                                if (ny < -0.4) {
+                                    obs.crumbleState = 'triggered';
+                                }
+                            }
+                        }
+                    } else if (obs.type === 'spinner') {
+                        const cos = Math.cos(obs.currentAngle);
+                        const sin = Math.sin(obs.currentAngle);
+                        const end1X = obs.x + cos * (obs.length / 2);
+                        const end1Y = obs.y + sin * (obs.length / 2);
+                        const end2X = obs.x - cos * (obs.length / 2);
+                        const end2Y = obs.y - sin * (obs.length / 2);
+
+                        const coll = checkCircleLineCollision(gameState.marble, end1X, end1Y, end2X, end2Y);
+                        if (coll) {
+                            gameState.marble.x += coll.normalX * coll.depth;
+                            gameState.marble.y += coll.normalY * coll.depth;
+
+                            const dx = coll.closestX - obs.x;
+                            const dy = coll.closestY - obs.y;
+                            const radDist = Math.sqrt(dx*dx + dy*dy);
+                            
+                            const angVel = 0.01 * obs.speed;
+                            const tangentX = -dy / (radDist || 1);
+                            const tangentY = dx / (radDist || 1);
+                            const spinVelX = tangentX * radDist * angVel * 50;
+                            const spinVelY = tangentY * radDist * angVel * 50;
+
+                            const dot = gameState.marble.vx * coll.normalX + gameState.marble.vy * coll.normalY;
+                            gameState.marble.vx = (gameState.marble.vx - 2 * dot * coll.normalX) * 0.4 + spinVelX * 0.6;
+                            gameState.marble.vy = (gameState.marble.vy - 2 * dot * coll.normalY) * 0.4 + spinVelY * 0.6;
+
+                            gameState.marble.squishX = 1.35;
+                            gameState.marble.squishY = 0.55;
+
+                            triggerObstacleSound();
+                            const particleCol = (gameState.currentLevel >= 25) ? '#10b981' : (gameState.currentLevel >= 19) ? '#ea580c' : (gameState.currentLevel >= 13) ? '#1e40af' : '#e3ddd1';
+                            createParticles(coll.closestX, coll.closestY, particleCol, 6, 2);
+                            triggerClayDebris(coll.closestX, coll.closestY, particleCol, 2);
+                            triggerTrail(gameState.marble.x, gameState.marble.y);
+                            const impactSpd = Math.sqrt(gameState.marble.vx * gameState.marble.vx + gameState.marble.vy * gameState.marble.vy);
+                            triggerSplat(coll.closestX, coll.closestY, Math.max(impactSpd, 3.5));
+                        }
+                    }
+
+                    if (obs.squish > 0) {
+                        obs.squish -= 0.04;
+                    }
+                });
+
+                // Check scoop landings
+                gameState.scoops.forEach(scoop => {
+                    const dx = gameState.marble.x - scoop.x;
+                    const dy = gameState.marble.y - scoop.y;
+                    const dist = Math.sqrt(dx * dx + dy * dy);
+
+                    if (dist < scoop.radius + 6 && gameState.marble.vy > -1.5) {
+                        gameState.marble.anchored = true;
+                        gameState.marble.targetScoopId = scoop.id;
+                        gameState.activeScoop = scoop;
+                        
+                        gameState.marble.vx = 0;
+                        gameState.marble.vy = 0;
+
+                        gameState.marble.squishX = 1.35;
+                        gameState.marble.squishY = 0.65;
+
+                        audio.playScoopLand();
+                        const particleCol = (gameState.currentLevel >= 25) ? '#06b6d4' : '#ffffff';
+                        createParticles(scoop.x, scoop.y - 10, particleCol, 10, 2);
+                        triggerSplat(scoop.x, scoop.y, 4.5);
+                    }
+                });
+
+                // Check Goal reached
+                const goalDist = Math.sqrt((gameState.marble.x - gameState.goal.x)**2 + (gameState.marble.y - gameState.goal.y)**2);
+                if (goalDist < gameState.goal.radius + gameState.marble.radius && !gameState.transitioning) {
+                    levelComplete();
+                }
+            }
+
+            // Update particles
+            for (let i = gameState.particleEmitters.length - 1; i >= 0; i--) {
+                const p = gameState.particleEmitters[i];
+                p.x += p.vx;
+                p.y += p.vy;
+                p.alpha -= p.decay;
+                if (p.alpha <= 0) {
+                    gameState.particleEmitters.splice(i, 1);
+                }
+            }
+
+            // Update raw clay polygon debris
+            for (let i = gameState.clayDebris.length - 1; i >= 0; i--) {
+                const d = gameState.clayDebris[i];
+                d.vy += 0.15; // Gravity
+                d.x += d.vx;
+                d.y += d.vy;
+                d.rotation += d.rotSpeed;
+                d.alpha -= d.decay;
+                if (d.alpha <= 0) {
+                    gameState.clayDebris.splice(i, 1);
+                }
+            }
+        }
+
+        function triggerObstacleSound() {
+            if (gameState.currentLevel >= 25) {
+                audio.playFungiSplat();
+            } else if (gameState.currentLevel >= 19) {
+                audio.playVolcanicThud();
+            } else if (gameState.currentLevel >= 13) {
+                audio.playPorcelainChime();
+            } else if (gameState.currentLevel >= 7) {
+                audio.playTerracottaClack();
+            } else {
+                audio.playThud(0.12, 100);
+            }
+        }
+
+        function triggerWallClack() {
+            if (gameState.currentLevel >= 25) {
+                audio.playFungiSplat();
+            } else if (gameState.currentLevel >= 19) {
+                audio.playVolcanicThud();
+            } else if (gameState.currentLevel >= 13) {
+                audio.playPorcelainChime();
+            } else if (gameState.currentLevel >= 7) {
+                audio.playTerracottaClack();
+            } else {
+                audio.playThud(0.08, 120);
+            }
+        }
+
+        function respawnAtScoop() {
+            if (gameState.activeScoop) {
+                gameState.marble.x = gameState.activeScoop.x;
+                gameState.marble.y = gameState.activeScoop.y;
+                gameState.marble.vx = 0;
+                gameState.marble.vy = 0;
+                gameState.marble.anchored = true;
+                gameState.marble.targetScoopId = gameState.activeScoop.id;
+
+                gameState.marble.squishX = 1.0;
+                gameState.marble.squishY = 1.0;
+                
+                gameState.obstacles.forEach(obs => {
+                    if (obs.crumbling) {
+                        obs.crumbleState = 'stable';
+                        obs.crumbleTimer = 1.5;
+                        obs.shakeX = 0;
+                        obs.shakeY = 0;
+                        obs.opacity = 1.0;
+                    }
+                });
+            }
+        }
+
+        function levelComplete() {
+            gameState.transitioning = true;
+            audio.playSuccess();
+            const pColor = (gameState.currentLevel >= 25) ? '#22d3ee' : (gameState.currentLevel >= 19) ? '#f97316' : '#ecdab3';
+            createParticles(gameState.goal.x, gameState.goal.y, pColor, 40, 4.5);
+            triggerClayDebris(gameState.goal.x, gameState.goal.y, pColor, 12);
+            triggerSplat(gameState.goal.x, gameState.goal.y, 14);
+
+            setTimeout(() => {
+                const modal = document.getElementById('win-modal');
+                const desc = document.getElementById('win-modal-desc');
+                const winTitle = document.getElementById('win-title');
+                const nextBtn = document.getElementById('next-level-btn');
+                const badge = document.getElementById('win-badge');
+
+                if (gameState.currentLevel === gameState.maxLevels) {
+                    winTitle.innerText = "Ascent Complete!";
+                    desc.innerHTML = `Magnificent! You completed the ultimate 30-stage clay ascent with a final level score of <strong class="text-stone-700 text-lg">${gameState.flings}</strong> flings. You are a ceramic master!`;
+                    nextBtn.innerHTML = `Restart Ascent <i class="fa-solid fa-rotate-left ml-1"></i>`;
+                    badge.innerHTML = `<i class="fa-solid fa-crown text-yellow-500 text-2xl"></i>`;
+                    badge.className = "w-16 h-16 rounded-full bg-yellow-50 flex items-center justify-center shadow-inner";
+                } else {
+                    winTitle.innerText = "Stage Complete!";
+                    desc.innerHTML = `You navigated Stage ${gameState.currentLevel} using <strong class="text-stone-700 text-lg">${gameState.flings}</strong> flings.`;
+                    nextBtn.innerHTML = `Next Stage <i class="fa-solid fa-arrow-right ml-1"></i>`;
+                    badge.innerHTML = `<i class="fa-solid fa-circle-check"></i>`;
+                    badge.className = "w-16 h-16 rounded-full bg-emerald-50 flex items-center justify-center text-emerald-500 text-2xl shadow-inner";
+                }
+                
+                modal.classList.remove('hidden');
+            }, 800);
+        }
+
+        // --- DRAWING GRAPHICS ---
+        function draw() {
+            const rect = canvas.getBoundingClientRect();
+            const scale = (rect.width > 0) ? (rect.width / VIRTUAL_WIDTH) : 1;
+            
+            const canvasWidth = canvas.width / (window.devicePixelRatio || 1);
+            const canvasHeight = canvas.height / (window.devicePixelRatio || 1);
+            ctx.clearRect(0, 0, canvasWidth, canvasHeight);
+
+            ctx.save();
+            ctx.scale(scale, scale);
+            ctx.translate(0, -gameState.cameraY);
+
+            // Background Heat ripples / haze
+            if (gameState.currentLevel >= 19 && gameState.currentLevel <= 24) {
+                ctx.save();
+                ctx.fillStyle = 'rgba(234, 88, 12, 0.02)';
+                const amp = 6;
+                const freq = 0.015;
+                for (let y = gameState.cameraY; y < gameState.cameraY + VIRTUAL_HEIGHT + 50; y += 15) {
+                    const shift = Math.sin(y * freq + gameState.heatHazeTicks) * amp;
+                    ctx.fillRect(shift, y, VIRTUAL_WIDTH, 15);
+                }
+                ctx.restore();
+            } else if (gameState.currentLevel >= 7 && gameState.currentLevel <= 12) {
+                ctx.save();
+                ctx.fillStyle = 'rgba(211, 106, 74, 0.02)';
+                const amp = 8;
+                const freq = 0.02;
+                for (let y = gameState.cameraY; y < gameState.cameraY + VIRTUAL_HEIGHT + 50; y += 12) {
+                    const shift = Math.sin(y * freq + gameState.heatHazeTicks) * amp;
+                    ctx.fillRect(shift, y, VIRTUAL_WIDTH, 12);
+                }
+                ctx.restore();
+            }
+
+            // Background decorative dots
+            gameState.decorations.forEach(dot => {
+                ctx.beginPath();
+                ctx.arc(dot.x, dot.y, dot.radius, 0, Math.PI * 2);
+                if (gameState.currentLevel >= 25) {
+                    ctx.fillStyle = `rgba(6, 182, 212, ${dot.alpha})`;
+                } else if (gameState.currentLevel >= 19) {
+                    ctx.fillStyle = `rgba(234, 88, 12, ${dot.alpha})`;
+                } else if (gameState.currentLevel >= 13) {
+                    ctx.fillStyle = `rgba(15, 76, 129, ${dot.alpha})`;
+                } else if (gameState.currentLevel >= 7) {
+                    ctx.fillStyle = `rgba(211, 106, 74, ${dot.alpha})`;
+                } else {
+                    ctx.fillStyle = `rgba(186, 174, 153, ${dot.alpha})`;
+                }
+                ctx.fill();
+            });
+
+            // Wind Drafts
+            gameState.windDrafts.forEach(wind => {
+                const grad = ctx.createLinearGradient(wind.x, wind.y + wind.h, wind.x, wind.y);
+                const colorHex = (gameState.currentLevel >= 13) ? '59, 130, 246' : '235, 230, 220';
+                grad.addColorStop(0, `rgba(${colorHex}, 0)`);
+                grad.addColorStop(0.5, `rgba(${colorHex}, 0.22)`);
+                grad.addColorStop(1, `rgba(${colorHex}, 0)`);
+                
+                ctx.fillStyle = grad;
+                ctx.fillRect(wind.x, wind.y, wind.w, wind.h);
+            });
+
+            // Volcanic Heat Vents
+            gameState.heatVents.forEach(vent => {
+                const grad = ctx.createLinearGradient(vent.x, vent.y + vent.h, vent.x, vent.y);
+                grad.addColorStop(0, 'rgba(234, 88, 12, 0)');
+                grad.addColorStop(0.5, 'rgba(249, 115, 22, 0.35)');
+                grad.addColorStop(1, 'rgba(253, 186, 116, 0)');
+                
+                ctx.fillStyle = grad;
+                ctx.fillRect(vent.x, vent.y, vent.w, vent.h);
+            });
+
+            // Draw Persistent Paint Trails
+            gameState.paintTrails.forEach(pt => {
+                ctx.beginPath();
+                ctx.arc(pt.x, pt.y, pt.radius, 0, Math.PI * 2);
+                ctx.fillStyle = pt.color;
+                ctx.fill();
+            });
+
+            // Helper to compute shadow offset parameters relative to light coordinates
+            const getShadowConfig = (targetX, targetY) => {
+                const maxOffset = 14;
+                const dx = targetX - gameState.lightSource.x;
+                const dy = targetY - gameState.lightSource.y;
+                const dist = Math.sqrt(dx * dx + dy * dy) || 1;
+                
+                // Shadow directional multiplier (opposite the dynamic spotlight coordinates)
+                const shadowX = (dx / dist) * Math.min(dist * 0.04, maxOffset);
+                const shadowY = (dy / dist) * Math.min(dist * 0.04, maxOffset);
+                const blur = Math.min(15, 4 + dist * 0.015);
+                return { x: shadowX, y: shadowY, blur: blur };
+            };
+
+            // Draw Scoops
+            gameState.scoops.forEach(scoop => {
+                ctx.save();
+                
+                // 3D Ambient Occlusion Shadows
+                const sh = getShadowConfig(scoop.x, scoop.y);
+                ctx.shadowColor = 'rgba(80, 72, 60, 0.18)';
+                ctx.shadowBlur = sh.blur;
+                ctx.shadowOffsetX = sh.x;
+                ctx.shadowOffsetY = sh.y;
+
+                // Base Outer Scoop Dome
+                ctx.beginPath();
+                ctx.arc(scoop.x, scoop.y, scoop.radius, 0, Math.PI);
+                const baseGrad = ctx.createLinearGradient(scoop.x, scoop.y, scoop.x, scoop.y + scoop.radius);
+                
+                if (gameState.currentLevel >= 25) {
+                    baseGrad.addColorStop(0, '#155e75');
+                    baseGrad.addColorStop(1, '#0891b2');
+                } else if (gameState.currentLevel >= 19) {
+                    baseGrad.addColorStop(0, '#292524');
+                    baseGrad.addColorStop(1, '#ea580c');
+                } else if (gameState.currentLevel >= 13) {
+                    baseGrad.addColorStop(0, '#ffffff');
+                    baseGrad.addColorStop(1, '#93c5fd');
+                } else if (gameState.currentLevel >= 7) {
+                    baseGrad.addColorStop(0, '#fbf8f5');
+                    baseGrad.addColorStop(1, '#e89575');
+                } else {
+                    baseGrad.addColorStop(0, '#fdfbf7');
+                    baseGrad.addColorStop(1, '#dfd8ca');
+                }
+                
+                ctx.fillStyle = baseGrad;
+                ctx.fill();
+
+                // Innards Hollow shading
+                ctx.shadowColor = "transparent"; // clear shadow
+                ctx.beginPath();
+                ctx.arc(scoop.x, scoop.y - 1, scoop.radius - 5, 0, Math.PI);
+                const hollowGrad = ctx.createLinearGradient(scoop.x, scoop.y - 1, scoop.x, scoop.y + scoop.radius - 5);
+                
+                if (gameState.currentLevel >= 25) {
+                    hollowGrad.addColorStop(0, '#022c22');
+                    hollowGrad.addColorStop(1, '#0f766e');
+                } else if (gameState.currentLevel >= 19) {
+                    hollowGrad.addColorStop(0, '#1c1917');
+                    hollowGrad.addColorStop(1, '#44403c');
+                } else if (gameState.currentLevel >= 13) {
+                    hollowGrad.addColorStop(0, '#1e3a8a');
+                    hollowGrad.addColorStop(1, '#3b82f6');
+                } else if (gameState.currentLevel >= 7) {
+                    hollowGrad.addColorStop(0, '#9c4c32');
+                    hollowGrad.addColorStop(1, '#e89575');
+                } else {
+                    hollowGrad.addColorStop(0, '#ccc4b3');
+                    hollowGrad.addColorStop(1, '#ebe5d8');
+                }
+                
+                ctx.fillStyle = hollowGrad;
+                ctx.fill();
+
+                ctx.beginPath();
+                ctx.arc(scoop.x, scoop.y, scoop.radius, 0, Math.PI);
+                ctx.strokeStyle = '#ffffff';
+                ctx.lineWidth = 1.5;
+                ctx.stroke();
+
+                ctx.restore();
+            });
+
+            // Draw Goal
+            if (gameState.goal) {
+                const goal = gameState.goal;
+                ctx.save();
+                
+                const sh = getShadowConfig(goal.x, goal.y);
+                ctx.shadowColor = (gameState.currentLevel >= 25) ? 'rgba(6, 182, 212, 0.4)' : (gameState.currentLevel >= 19) ? 'rgba(234, 88, 12, 0.4)' : 'rgba(197, 163, 110, 0.3)';
+                ctx.shadowBlur = sh.blur;
+                ctx.shadowOffsetX = sh.x;
+                ctx.shadowOffsetY = sh.y;
+
+                // Gold ring
+                ctx.beginPath();
+                ctx.arc(goal.x, goal.y, goal.radius, 0, Math.PI * 2);
+                const goldGrad = ctx.createRadialGradient(goal.x - 5, goal.y - 5, 2, goal.x, goal.y, goal.radius);
+                
+                if (gameState.currentLevel >= 25) {
+                    goldGrad.addColorStop(0, '#ffffff');
+                    goldGrad.addColorStop(0.3, '#22d3ee');
+                    goldGrad.addColorStop(1, '#0e7490');
+                } else if (gameState.currentLevel >= 19) {
+                    goldGrad.addColorStop(0, '#fffcf5');
+                    goldGrad.addColorStop(0.3, '#f97316');
+                    goldGrad.addColorStop(1, '#ea580c');
+                } else if (gameState.currentLevel >= 13) {
+                    goldGrad.addColorStop(0, '#ffffff');
+                    goldGrad.addColorStop(0.3, '#bfdbfe');
+                    goldGrad.addColorStop(1, '#1d4ed8');
+                } else if (gameState.currentLevel >= 7) {
+                    goldGrad.addColorStop(0, '#fffcf5');
+                    goldGrad.addColorStop(0.3, '#fca5a5');
+                    goldGrad.addColorStop(1, '#b91c1c');
+                } else {
+                    goldGrad.addColorStop(0, '#fffcf5');
+                    goldGrad.addColorStop(0.3, '#f3dfb6');
+                    goldGrad.addColorStop(1, '#cca76d');
+                }
+                ctx.fillStyle = goldGrad;
+                ctx.fill();
+
+                // Inner swirl
+                ctx.shadowColor = "transparent";
+                ctx.beginPath();
+                ctx.arc(goal.x, goal.y, goal.radius - 6, 0, Math.PI * 2);
+                const innerSwirl = ctx.createRadialGradient(goal.x, goal.y, 1, goal.x, goal.y, goal.radius - 6);
+                
+                if (gameState.currentLevel >= 25) {
+                    innerSwirl.addColorStop(0, '#06b6d4');
+                    innerSwirl.addColorStop(0.8, '#ecfeff');
+                    innerSwirl.addColorStop(1, '#ffffff');
+                } else if (gameState.currentLevel >= 19) {
+                    innerSwirl.addColorStop(0, '#c2410c');
+                    innerSwirl.addColorStop(0.8, '#fff7ed');
+                    innerSwirl.addColorStop(1, '#ffffff');
+                } else if (gameState.currentLevel >= 13) {
+                    innerSwirl.addColorStop(0, '#1d4ed8');
+                    innerSwirl.addColorStop(0.8, '#eff6ff');
+                    innerSwirl.addColorStop(1, '#ffffff');
+                } else if (gameState.currentLevel >= 7) {
+                    innerSwirl.addColorStop(0, '#b91c1c');
+                    innerSwirl.addColorStop(0.8, '#fef2f2');
+                    innerSwirl.addColorStop(1, '#ffffff');
+                } else {
+                    innerSwirl.addColorStop(0, '#cca76d');
+                    innerSwirl.addColorStop(0.8, '#f7eee0');
+                    innerSwirl.addColorStop(1, '#ffffff');
+                }
+                ctx.fillStyle = innerSwirl;
+                ctx.fill();
+
+                ctx.restore();
+            }
+
+            // Draw Obstacles
+            gameState.obstacles.forEach(obs => {
+                if (obs.crumbling && obs.crumbleState === 'crumbled') return;
+
+                ctx.save();
+                
+                if (obs.crumbling) {
+                    ctx.globalAlpha = obs.opacity;
+                }
+
+                // Dynamic drop shadows
+                const sh = getShadowConfig(obs.x + (obs.w || obs.radius || 0)/2, obs.y + (obs.h || obs.radius || 0)/2);
+                ctx.shadowColor = 'rgba(80, 72, 60, 0.15)';
+                ctx.shadowBlur = sh.blur;
+                ctx.shadowOffsetX = sh.x;
+                ctx.shadowOffsetY = sh.y;
+
+                if (obs.type === 'rect' || obs.type === 'moving-rect') {
+                    // Positional translation with wiggles and physical platform tilt
+                    const posX = obs.x + obs.wiggleX + (obs.shakeX || 0);
+                    const posY = obs.y + obs.wiggleY + (obs.shakeY || 0);
+
+                    ctx.translate(posX + obs.w/2, posY + obs.h/2);
+                    ctx.rotate(obs.angle + obs.wiggleAngle);
+                    
+                    ctx.beginPath();
+                    const r = 8;
+                    ctx.roundRect ? ctx.roundRect(-obs.w/2, -obs.h/2, obs.w, obs.h, r) : ctx.rect(-obs.w/2, -obs.h/2, obs.w, obs.h);
+                    
+                    const grad = ctx.createLinearGradient(-obs.w/2, -obs.h/2, obs.w/2, obs.h/2);
+                    
+                    if (gameState.currentLevel >= 25 || obs.cave) {
+                        grad.addColorStop(0, '#0f172a');
+                        grad.addColorStop(0.7, '#1e293b');
+                        grad.addColorStop(1, '#0f172a');
+                        ctx.fillStyle = grad;
+                        ctx.fill();
+
+                        ctx.lineWidth = 2.5;
+                        ctx.strokeStyle = '#10b981';
+                        ctx.stroke();
+                    } else if (gameState.currentLevel >= 19 || obs.volcanic) {
+                        grad.addColorStop(0, '#1c1917');
+                        grad.addColorStop(0.5, '#292524');
+                        grad.addColorStop(1, '#1c1917');
+                        ctx.fillStyle = grad;
+                        ctx.fill();
+
+                        ctx.lineWidth = 1.5;
+                        ctx.strokeStyle = '#ea580c';
+                        ctx.stroke();
+
+                        ctx.beginPath();
+                        ctx.moveTo(-obs.w/3, -obs.h/4);
+                        ctx.lineTo(-obs.w/6, obs.h/4);
+                        ctx.lineTo(obs.w/4, -obs.h/6);
+                        ctx.strokeStyle = '#f97316';
+                        ctx.lineWidth = 1.8;
+                        ctx.stroke();
+                    } else if (obs.frictionless) {
+                        // High specular porcelain glossy glints mapping dynamic light angle
+                        grad.addColorStop(0, '#ffffff');
+                        grad.addColorStop(0.4, '#dbeafe');
+                        grad.addColorStop(1, '#1e40af');
+                        ctx.fillStyle = grad;
+                        ctx.fill();
+
+                        ctx.lineWidth = 2.5;
+                        ctx.strokeStyle = '#eab308';
+                        ctx.stroke();
+
+                        // Shifting glaze highlight line
+                        ctx.save();
+                        ctx.shadowColor = "transparent";
+                        ctx.beginPath();
+                        const lightDirX = (gameState.lightSource.x - (obs.x + obs.w/2)) * 0.05;
+                        const highlightOffset = Math.max(-obs.w/2 + 6, Math.min(obs.w/2 - 6, lightDirX));
+                        ctx.roundRect ? ctx.roundRect(highlightOffset - 3, -obs.h/2 + 2, 6, obs.h - 4, 3) : ctx.rect(highlightOffset - 3, -obs.h/2 + 2, 6, obs.h - 4);
+                        ctx.fillStyle = 'rgba(255, 255, 255, 0.65)';
+                        ctx.fill();
+                        ctx.restore();
+                    } else if (obs.crumbling) {
+                        grad.addColorStop(0, '#f0af98');
+                        grad.addColorStop(0.6, '#d36a4a');
+                        grad.addColorStop(1, '#9c4c32');
+                        ctx.fillStyle = grad;
+                        ctx.fill();
+
+                        ctx.lineWidth = 1.5;
+                        ctx.strokeStyle = '#7c2d12';
+                        ctx.stroke();
+
+                        ctx.beginPath();
+                        ctx.strokeStyle = '#431407';
+                        ctx.lineWidth = 1.5;
+                        ctx.moveTo(-obs.w/2 + 10, -obs.h/2);
+                        ctx.lineTo(-obs.w/2 + 15, -obs.h/2 + 6);
+                        ctx.lineTo(-obs.w/2 + 20, -obs.h/2);
+                        ctx.moveTo(obs.w/2 - 15, -obs.h/2);
+                        ctx.lineTo(obs.w/2 - 20, -obs.h/2 + 8);
+                        ctx.stroke();
+
+                        if (obs.crumbleState === 'triggered') {
+                            ctx.beginPath();
+                            ctx.moveTo(-obs.w/4, -obs.h/2);
+                            ctx.lineTo(0, 0);
+                            ctx.lineTo(obs.w/4, obs.h/2);
+                            ctx.moveTo(obs.w/3, -obs.h/2);
+                            ctx.lineTo(-obs.w/6, obs.h/4);
+                            ctx.strokeStyle = '#431407';
+                            ctx.lineWidth = 2;
+                            ctx.stroke();
+                        }
+                    } else {
+                        grad.addColorStop(0, '#ffffff');
+                        grad.addColorStop(0.5, '#f4f1ea');
+                        grad.addColorStop(1, '#ded7ca');
+                        ctx.fillStyle = grad;
+                        ctx.fill();
+
+                        ctx.lineWidth = 1.5;
+                        ctx.strokeStyle = 'rgba(255,255,255,0.7)';
+                        ctx.stroke();
+                    }
+
+                } else if (obs.type === 'bumper') {
+                    // Spring-mass organic compression squish on contact
+                    const squish = obs.squish || 0;
+                    const scaleX = 1 + squish * 0.25;
+                    const scaleY = 1 - squish * 0.25;
+
+                    const posX = obs.x + obs.wiggleX + (obs.shakeX || 0);
+                    const posY = obs.y + obs.wiggleY + (obs.shakeY || 0);
+
+                    ctx.translate(posX, posY);
+                    ctx.scale(scaleX, scaleY);
+
+                    ctx.beginPath();
+                    ctx.arc(0, 0, obs.radius, 0, Math.PI * 2);
+
+                    const grad = ctx.createRadialGradient(-3, -3, 2, 0, 0, obs.radius);
+                    
+                    if (gameState.currentLevel >= 25) {
+                        grad.addColorStop(0, '#ffffff');
+                        grad.addColorStop(0.4, '#a5f3fc');
+                        grad.addColorStop(1, '#0891b2');
+                        ctx.fillStyle = grad;
+                        ctx.fill();
+
+                        ctx.beginPath();
+                        ctx.arc(0, 0, obs.radius - 5, 0, Math.PI * 2);
+                        ctx.strokeStyle = '#10b981';
+                        ctx.lineWidth = 2;
+                        ctx.stroke();
+                    } else if (gameState.currentLevel >= 19 || obs.volcanic) {
+                        grad.addColorStop(0, '#fdba74');
+                        grad.addColorStop(0.5, '#f97316');
+                        grad.addColorStop(1, '#1c1917');
+                        ctx.fillStyle = grad;
+                        ctx.fill();
+
+                        ctx.beginPath();
+                        ctx.arc(0, 0, obs.radius - 5, 0, Math.PI * 2);
+                        ctx.strokeStyle = '#ea580c';
+                        ctx.lineWidth = 2;
+                        ctx.stroke();
+                    } else if (gameState.currentLevel >= 13) {
+                        grad.addColorStop(0, '#ffffff');
+                        grad.addColorStop(0.4, '#bfdbfe');
+                        grad.addColorStop(1, '#1d4ed8');
+                        ctx.fillStyle = grad;
+                        ctx.fill();
+
+                        ctx.beginPath();
+                        ctx.arc(0, 0, obs.radius - 5, 0, Math.PI * 2);
+                        ctx.strokeStyle = '#eab308';
+                        ctx.lineWidth = 2;
+                        ctx.stroke();
+                    } else if (obs.crumbling) {
+                        grad.addColorStop(0, '#f97316');
+                        grad.addColorStop(0.7, '#c2410c');
+                        grad.addColorStop(1, '#7c2d12');
+                        ctx.fillStyle = grad;
+                        ctx.fill();
+
+                        ctx.lineWidth = 2;
+                        ctx.strokeStyle = '#431407';
+                        ctx.stroke();
+                    } else {
+                        grad.addColorStop(0, '#ffffff');
+                        grad.addColorStop(0.5, '#f8f5ee');
+                        grad.addColorStop(1, '#c9bfab');
+                        ctx.fillStyle = grad;
+                        ctx.fill();
+
+                        ctx.beginPath();
+                        ctx.arc(0, 0, obs.radius - 5, 0, Math.PI * 2);
+                        ctx.strokeStyle = 'rgba(255, 255, 255, 0.6)';
+                        ctx.lineWidth = 2;
+                        ctx.stroke();
+                    }
+
+                } else if (obs.type === 'spinner') {
+                    ctx.translate(obs.x, obs.y);
+                    ctx.rotate(obs.currentAngle + obs.wiggleAngle);
+
+                    ctx.beginPath();
+                    const w = obs.length;
+                    const h = 18;
+                    ctx.roundRect ? ctx.roundRect(-w/2, -h/2, w, h, 6) : ctx.rect(-w/2, -h/2, w, h);
+                    
+                    const grad = ctx.createLinearGradient(-w/2, -h/2, w/2, h/2);
+                    
+                    if (gameState.currentLevel >= 25 || obs.cave) {
+                        grad.addColorStop(0, '#022c22');
+                        grad.addColorStop(0.4, '#0f766e');
+                        grad.addColorStop(1, '#115e59');
+                        ctx.fillStyle = grad;
+                        ctx.fill();
+
+                        ctx.strokeStyle = '#22d3ee';
+                        ctx.lineWidth = 1.5;
+                        ctx.stroke();
+                    } else if (gameState.currentLevel >= 19 || obs.volcanic) {
+                        grad.addColorStop(0, '#1c1917');
+                        grad.addColorStop(0.4, '#ea580c');
+                        grad.addColorStop(1, '#7c2d12');
+                        ctx.fillStyle = grad;
+                        ctx.fill();
+
+                        ctx.strokeStyle = '#fdba74';
+                        ctx.lineWidth = 1.5;
+                        ctx.stroke();
+                    } else if (gameState.currentLevel >= 13) {
+                        grad.addColorStop(0, '#ffffff');
+                        grad.addColorStop(0.4, '#93c5fd');
+                        grad.addColorStop(1, '#1e3a8a');
+                        ctx.fillStyle = grad;
+                        ctx.fill();
+
+                        ctx.strokeStyle = '#eab308';
+                        ctx.lineWidth = 1.5;
+                        ctx.stroke();
+                    } else if (gameState.currentLevel >= 7) {
+                        grad.addColorStop(0, '#fca5a5');
+                        grad.addColorStop(0.4, '#ea580c');
+                        grad.addColorStop(1, '#7c2d12');
+                        ctx.fillStyle = grad;
+                        ctx.fill();
+
+                        ctx.strokeStyle = '#431407';
+                        ctx.lineWidth = 1.5;
+                        ctx.stroke();
+                    } else {
+                        grad.addColorStop(0, '#ffffff');
+                        grad.addColorStop(0.4, '#faf7f1');
+                        grad.addColorStop(1, '#ded7c7');
+                        ctx.fillStyle = grad;
+                        ctx.fill();
+
+                        ctx.strokeStyle = 'rgba(255,255,255,0.8)';
+                        ctx.lineWidth = 1;
+                        ctx.stroke();
+                    }
+
+                    ctx.beginPath();
+                    ctx.arc(0, 0, 6, 0, Math.PI * 2);
+                    ctx.fillStyle = (gameState.currentLevel >= 13) ? '#eab308' : '#b6ae9e';
+                    ctx.fill();
+                }
+
+                ctx.restore();
+            });
+
+            // Draw Glowing Fungi Trampolines
+            gameState.fungiTrampolines.forEach(ft => {
+                ctx.save();
+                
+                const sh = getShadowConfig(ft.x, ft.y);
+                ctx.shadowColor = 'rgba(6, 182, 212, 0.4)';
+                ctx.shadowBlur = sh.blur;
+                ctx.shadowOffsetX = sh.x;
+                ctx.shadowOffsetY = sh.y;
+
+                const squish = ft.squish || 0;
+                const scaleX = 1 + squish * 0.35;
+                const scaleY = 1 - squish * 0.35;
+
+                ctx.translate(ft.x, ft.y);
+                ctx.scale(scaleX, scaleY);
+
+                // Stem
+                ctx.beginPath();
+                ctx.moveTo(-8, 0);
+                ctx.quadraticCurveTo(-4, 20, -5, 30);
+                ctx.lineTo(5, 30);
+                ctx.quadraticCurveTo(4, 20, 8, 0);
+                ctx.fillStyle = '#0f766e';
+                ctx.fill();
+
+                // Cap
+                ctx.beginPath();
+                ctx.arc(0, 0, ft.radius, Math.PI, 0, false);
+                const capGrad = ctx.createRadialGradient(-5, -5, 2, 0, 0, ft.radius);
+                capGrad.addColorStop(0, '#ffffff');
+                capGrad.addColorStop(0.3, '#22d3ee');
+                capGrad.addColorStop(1, '#0e7490');
+                ctx.fillStyle = capGrad;
+                ctx.fill();
+
+                // Glowing spots on cap
+                ctx.beginPath();
+                ctx.arc(-8, -6, 3, 0, Math.PI*2);
+                ctx.arc(0, -12, 4, 0, Math.PI*2);
+                ctx.arc(8, -6, 3, 0, Math.PI*2);
+                ctx.fillStyle = '#22c55e';
+                ctx.fill();
+
+                ctx.restore();
+                ctx.save();
+                ctx.beginPath();
+                ctx.moveTo(ft.x, ft.y - ft.radius - 5);
+                ctx.lineTo(ft.x + Math.cos(ft.launchAngle)*35, ft.y - ft.radius - 5 + Math.sin(ft.launchAngle)*35);
+                ctx.strokeStyle = 'rgba(34, 197, 94, 0.45)';
+                ctx.setLineDash([2, 3]);
+                ctx.lineWidth = 2.5;
+                ctx.stroke();
+                ctx.restore();
+            });
+
+            // Draw Sling Trajectory Overlay
+            if (gameState.isDragging) {
+                const dragVector = {
+                    x: gameState.dragStart.x - gameState.dragCurrent.x,
+                    y: gameState.dragStart.y - gameState.dragCurrent.y
+                };
+                
+                const dist = Math.sqrt(dragVector.x * dragVector.x + dragVector.y * dragVector.y);
+                if (dist > 8) {
+                    const dragFactor = Math.min(dist, MAX_PULL) / MAX_PULL;
+                    const pullX = dragVector.x * dragFactor;
+                    const pullY = dragVector.y * dragFactor;
+
+                    ctx.save();
+                    ctx.beginPath();
+                    
+                    if (gameState.currentLevel >= 25) {
+                        ctx.strokeStyle = 'rgba(6, 182, 212, 0.5)';
+                    } else if (gameState.currentLevel >= 19) {
+                        ctx.strokeStyle = 'rgba(249, 115, 22, 0.5)';
+                    } else if (gameState.currentLevel >= 13) {
+                        ctx.strokeStyle = 'rgba(30, 58, 138, 0.4)';
+                    } else if (gameState.currentLevel >= 7) {
+                        ctx.strokeStyle = 'rgba(211, 106, 74, 0.4)';
+                    } else {
+                        ctx.strokeStyle = 'rgba(163, 155, 140, 0.4)';
+                    }
+                    
+                    ctx.setLineDash([4, 6]);
+                    ctx.lineWidth = 3;
+
+                    let simX = gameState.marble.x;
+                    let simY = gameState.marble.y;
+                    let simVx = pullX * SLING_MULTIPLIER * 5; 
+                    let simVy = pullY * SLING_MULTIPLIER * 5;
+
+                    ctx.moveTo(simX, simY);
+                    for (let step = 0; step < 24; step++) {
+                        simVy += GRAVITY;
+                        simVx *= AIR_RESISTANCE;
+                        simVy *= AIR_RESISTANCE;
+                        simX += simVx;
+                        simY += simVy;
+                        ctx.lineTo(simX, simY);
+                    }
+                    ctx.stroke();
+                    ctx.restore();
+
+                    ctx.save();
+                    ctx.beginPath();
+                    ctx.moveTo(gameState.marble.x, gameState.marble.y);
+                    ctx.lineTo(gameState.marble.x - pullX * 0.4, gameState.marble.y - pullY * 0.4);
+                    
+                    if (gameState.currentLevel >= 25) {
+                        ctx.strokeStyle = '#67e8f9';
+                    } else if (gameState.currentLevel >= 19) {
+                        ctx.strokeStyle = '#fed7aa';
+                    } else if (gameState.currentLevel >= 13) {
+                        ctx.strokeStyle = '#bfdbfe';
+                    } else if (gameState.currentLevel >= 7) {
+                        ctx.strokeStyle = '#fed7aa';
+                    } else {
+                        ctx.strokeStyle = '#dfd9cd';
+                    }
+                    
+                    ctx.lineWidth = 4;
+                    ctx.lineCap = 'round';
+                    ctx.stroke();
+                    ctx.restore();
+                }
+            }
+
+            // Draw the Clay Marble with Squash, Stretch & Shifting Specular highlights
+            const m = gameState.marble;
+            ctx.save();
+
+            // Real-time drop shadow offset opposite light source
+            const ballShadow = getShadowConfig(m.x, m.y);
+            ctx.shadowColor = 'rgba(110, 100, 85, 0.22)';
+            ctx.shadowBlur = ballShadow.blur;
+            ctx.shadowOffsetX = ballShadow.x;
+            ctx.shadowOffsetY = ballShadow.y;
+
+            // Apply squash & stretch transform matrix
+            ctx.translate(m.x, m.y);
+            ctx.rotate(m.angle);
+            ctx.scale(m.squishX, m.squishY);
+
+            ctx.beginPath();
+            ctx.arc(0, 0, m.radius, 0, Math.PI * 2);
+
+            // Shifting specular light center calculated dynamically
+            const dx = m.x - gameState.lightSource.x;
+            const dy = m.y - gameState.lightSource.y;
+            const dist = Math.sqrt(dx * dx + dy * dy) || 1;
+            const highlightOffsetX = -(dx / dist) * 4;
+            const highlightOffsetY = -(dy / dist) * 4;
+
+            const ballGrad = ctx.createRadialGradient(highlightOffsetX, highlightOffsetY, 1, 0, 0, m.radius);
+            
+            if (gameState.currentLevel >= 25) {
+                ballGrad.addColorStop(0, '#ffffff');
+                ballGrad.addColorStop(0.3, '#cffafe');
+                ballGrad.addColorStop(0.8, '#06b6d4');
+                ballGrad.addColorStop(1, '#0891b2');
+            } else if (gameState.currentLevel >= 19) {
+                ballGrad.addColorStop(0, '#fed7aa');
+                ballGrad.addColorStop(0.3, '#44403c');
+                ballGrad.addColorStop(1, '#1c1917');
+            } else if (gameState.currentLevel >= 13) {
+                ballGrad.addColorStop(0, '#ffffff');
+                ballGrad.addColorStop(0.2, '#f1f5f9');
+                ballGrad.addColorStop(0.8, '#cbd5e1');
+                ballGrad.addColorStop(1, '#94a3b8');
+            } else {
+                ballGrad.addColorStop(0, '#ffffff');
+                ballGrad.addColorStop(0.3, '#fbfaf7');
+                ballGrad.addColorStop(1, '#dbd5c6');
+            }
+            ctx.fillStyle = ballGrad;
+            ctx.fill();
+
+            // Specular Glint Spot that rotates with translation
+            ctx.shadowColor = 'transparent'; // clean up shadow for glint
+            ctx.beginPath();
+            ctx.arc(highlightOffsetX, highlightOffsetY, 2.5, 0, Math.PI * 2);
+            ctx.fillStyle = 'rgba(255,255,255,0.85)';
+            ctx.fill();
+
+            ctx.restore();
+
+            // Draw Particle effects
+            gameState.particleEmitters.forEach(p => {
+                ctx.save();
+                ctx.globalAlpha = p.alpha;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+                ctx.fillStyle = p.color;
+                ctx.fill();
+                ctx.restore();
+            });
+
+            // Draw Raw Clay Polygon Debris shards
+            gameState.clayDebris.forEach(d => {
+                ctx.save();
+                ctx.globalAlpha = d.alpha;
+                ctx.translate(d.x, d.y);
+                ctx.rotate(d.rotation);
+                ctx.beginPath();
+                ctx.moveTo(d.points[0].x, d.points[0].y);
+                for(let i = 1; i < d.points.length; i++) {
+                    ctx.lineTo(d.points[i].x, d.points[i].y);
+                }
+                ctx.closePath();
+                ctx.fillStyle = d.color;
+                ctx.fill();
+                ctx.restore();
+            });
+
+            ctx.restore();
+        }
+
+        // --- ANIMATION LOOP ---
+        function animateLoop() {
+            update();
+            draw();
+            requestAnimationFrame(animateLoop);
+        }
+
+        function getCanvasMousePos(e) {
+            const rect = canvas.getBoundingClientRect();
+            const scale = (rect.width > 0) ? (rect.width / VIRTUAL_WIDTH) : 1;
+            return {
+                x: (e.clientX - rect.left) / scale,
+                y: ((e.clientY - rect.top) / scale) + gameState.cameraY
+            };
+        }
+
+        function handlePointerDown(e) {
+            const pos = getCanvasMousePos(e);
+            const distToMarble = Math.sqrt((pos.x - gameState.marble.x)**2 + (pos.y - gameState.marble.y)**2);
+
+            const speed = Math.sqrt(gameState.marble.vx * gameState.marble.vx + gameState.marble.vy * gameState.marble.vy);
+            const isNearlyStationary = speed < 0.45; 
+
+            if ((gameState.marble.anchored || isNearlyStationary) && distToMarble < gameState.marble.radius * 3.5) {
+                gameState.isDragging = true;
+                gameState.dragStart = { x: gameState.marble.x, y: gameState.marble.y };
+                gameState.dragCurrent = { x: pos.x, y: pos.y };
+                gameState.lightSource = { x: pos.x, y: pos.y };
+
+                try {
+                    canvas.setPointerCapture(e.pointerId);
+                } catch (err) {}
+            }
+        }
+
+        function handlePointerMove(e) {
+            const pos = getCanvasMousePos(e);
+            // Dynamic Light source locks to touch point coordinates when dragging
+            gameState.lightSource = { x: pos.x, y: pos.y };
+
+            if (!gameState.isDragging) return;
+            gameState.dragCurrent = { x: pos.x, y: pos.y };
+        }
+
+        function handlePointerUp(e) {
+            if (!gameState.isDragging) return;
+            gameState.isDragging = false;
+
+            try {
+                canvas.releasePointerCapture(e.pointerId);
+            } catch (err) {}
+
+            const dragVector = {
+                x: gameState.dragStart.x - gameState.dragCurrent.x,
+                y: gameState.dragStart.y - gameState.dragCurrent.y
+            };
+            
+            const dist = Math.sqrt(dragVector.x * dragVector.x + dragVector.y * dragVector.y);
+            
+            if (dist > 12) {
+                const dragFactor = Math.min(dist, MAX_PULL) / MAX_PULL;
+                const launchForceX = dragVector.x * dragFactor;
+                const launchForceY = dragVector.y * dragFactor;
+
+                gameState.marble.anchored = false;
+                gameState.marble.targetScoopId = null;
+
+                gameState.marble.vx = launchForceX * SLING_MULTIPLIER * 5;
+                gameState.marble.vy = launchForceY * SLING_MULTIPLIER * 5;
+
+                // Deform the marble along stretch axis as it flies
+                gameState.marble.squishY = 1.35;
+                gameState.marble.squishX = 0.55;
+
+                gameState.flings++;
+                document.getElementById('slingshots-display').innerText = `Flings: ${gameState.flings}`;
+
+                audio.playLaunch();
+                createParticles(gameState.marble.x, gameState.marble.y, '#ffffff', 8, 2);
+                triggerSplat(gameState.marble.x, gameState.marble.y, 4);
+            }
+        }
+
+        canvas.addEventListener('pointerdown', handlePointerDown);
+        window.addEventListener('pointermove', handlePointerMove);
+        window.addEventListener('pointerup', handlePointerUp);
+        window.addEventListener('pointercancel', handlePointerUp);
+
+        document.getElementById('start-game-btn').addEventListener('click', () => {
+            audio.init();
+            document.getElementById('welcome-modal').classList.add('hidden');
+        });
+
+        document.getElementById('next-level-btn').addEventListener('click', () => {
+            document.getElementById('win-modal').classList.add('hidden');
+            let next = gameState.currentLevel + 1;
+            if (next > gameState.maxLevels) {
+                next = 1; 
+            }
+            loadLevel(next);
+        });
+
+        document.getElementById('reset-btn').addEventListener('click', () => {
+            loadLevel(gameState.currentLevel);
+        });
+
+        // Audio Toggle controller
+        const audioBtn = document.getElementById('audio-toggle-btn');
+        audioBtn.addEventListener('click', () => {
+            audio.enabled = !audio.enabled;
+            if (audio.enabled) {
+                audioBtn.innerHTML = '<i class="fas fa-volume-up"></i>';
+                audioBtn.classList.remove('text-stone-400');
+            } else {
+                audioBtn.innerHTML = '<i class="fas fa-volume-mute"></i>';
+                audioBtn.classList.add('text-stone-400');
+            }
+        });
+
+        window.onload = function () {
+            animateLoop();
+        }
+    </script>
+</body>
+</html>
